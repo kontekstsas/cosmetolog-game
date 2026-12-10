@@ -402,7 +402,7 @@ function genLesions(c,R){const out=[],lerp=(a,b)=>a+(b-a)*R(),n=c.cnt;
  const place=(z,r)=>{for(let k=0;k<700;k++){const x=300+R()*424,y=120+R()*480;if(!ZONES[z](x,y)||EYES.some(e=>hyp(x-e[0],y-e[1])<34))continue;const[mx,my]=fwd(x,y),h=uvTo3D(mx,my);if(!h)continue;if(out.some(o=>o.p.distanceTo(h.p)<(o.r+r+.25)*MM))continue;return Object.assign(h,{ux:mx,uy:my})}return null};
  const add=(type,z,cnt,f)=>{cnt=Math.round(cnt*amt);for(let k=0;k<cnt;k++){const L=f(),h=place(z,L.r);if(!h)continue;const[t1,t2]=tangents(h.n);const a=R()*TAU;
   Object.assign(L,h,{type,id:out.length,ext:0,tr:0,k:(R()-.5)*1.4,t1:t1.clone().multiplyScalar(Math.cos(a)).addScaledVector(t2,Math.sin(a)),t2:null,rot:R()*TAU});L.t2=L.n.clone().cross(L.t1);out.push(L)}};
- const op=()=>({r:(.22+R()*.3)*c.big,len:(1.4+R()*2.2)*c.big,hard:lerp(c.hard[0],c.hard[1]),hair:R()<c.hair});
+ const op=()=>{const u=R(),r=(u<.45?.24+R()*.16:u<.8?.42+R()*.22:.7+R()*.45)*c.big;return{r,len:(1.6+R()*2.2)*(.75+r*.6)*c.big,hard:lerp(c.hard[0],c.hard[1])+(r>.7?.06:0),hair:R()<c.hair}};
  const cl=()=>({r:.4+R()*.35,len:1+R()*1,hard:lerp(.45,.75)});
  add('open','tip',n.open*.3,op);add('open','nose',n.open*.25,op);add('open','gla',n.open*.07,op);add('open','cheek',n.open*.18,op);add('open','chin',n.open*.13,op);add('open','fore',n.open*.07,op);
  add('fil','nose',n.fil,()=>({r:.09+R()*.07,len:.5+R()*.5,hard:.15+R()*.15}));
@@ -418,7 +418,7 @@ function disposeGroup(g){if(!g)return;g.parent&&g.parent.remove(g);g.traverse(o=
 function buildPlug(L,ext){disposeGroup(L.mesh);L.mesh=null;const t=L.type,grp=new T3.Group();
  if(t==='mil'){const r=L.r*.95*MM,s=new T3.Mesh(new T3.SphereGeometry(r,14,10),new T3.MeshPhongMaterial({color:0xfbf6ee,shininess:90,specular:0x666666}));s.material.userData.own=1;s.position.copy(L.p).addScaledVector(L.n,r*.4+Math.min(1,ext)*L.r*1.2*MM).addScaledVector(L.t1,Math.min(1,ext)*L.r*MM);grp.add(s);plugRoot.add(grp);L.mesh=grp;return}
  const len=L.len*ext*MM;if(len<.05*MM)return;
- const rad=(t==='fil'?Math.max(.06,L.r*.6):t==='pus'?L.r*.42:t==='closed'?L.r*.5:L.r*.72)*MM,e0=Math.min(L.r*1.1*MM,len),N=Math.max(4,Math.ceil(len/(.12*MM))),ds=len/N,pts=[];
+ const rad=(t==='fil'?Math.max(.06,L.r*.6):t==='pus'?L.r*.42:t==='closed'?L.r*.5:L.r*.85)*MM,e0=Math.min(L.r*1.1*MM,len),N=Math.max(4,Math.ceil(len/(.12*MM))),ds=len/N,pts=[];
  const hz=new T3.Vector3();let ang=0;
  for(let i=0;i<=N;i++){const s=i*ds;let q;if(s<=e0)q=L.p.clone().addScaledVector(L.n,s);else{const d=s-e0;ang+=L.k*ds/MM*.5;hz.addScaledVector(L.t1.clone().multiplyScalar(Math.cos(ang)).addScaledVector(L.t2,Math.sin(ang)),ds);q=L.p.clone().addScaledVector(L.n,rad+(e0-rad)*Math.exp(-d/(e0*.8))).add(hz)}pts.push(q)}
  const curve=new T3.CatmullRomCurve3(pts),TS=N*2,RS=8,geo=new T3.TubeGeometry(curve,TS,rad,RS,false),pa=geo.attributes.position,col=new Float32Array(pa.count*3);
