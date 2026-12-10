@@ -139,12 +139,16 @@ button{font:inherit;color:inherit}
 @media(max-width:480px){.tray{gap:4px}.tool{flex:1 1 0;min-width:0;padding:5px 1px;font-size:10px;letter-spacing:-.2px}.tool svg{width:22px;height:22px}.tool{min-height:46px}.tool span{display:none}.tool[aria-pressed=true]{flex:1.9 1 0}.tool[aria-pressed=true] span{display:block;white-space:nowrap}
 .acts{grid-template-columns:1fr 1fr;gap:6px}.acts .btn{min-height:40px;padding:6px 8px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.acts #fin{grid-column:1/-1}}
 button{touch-action:manipulation}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+input,textarea{-webkit-user-select:text;user-select:text}
 .pan{display:none}
 .cnt{display:none}
 .proto em{font-style:normal;opacity:.7;font-weight:500}
 .stage canvas.loupe{position:absolute;inset:auto;left:0;top:0;width:124px;height:124px;pointer-events:none;z-index:4;border-radius:50%;box-shadow:0 4px 16px rgba(0,0,0,.5)}
 .stage canvas.loupe[hidden]{display:none}
 .ctx{display:none}
+.aim{position:absolute;left:-13px;top:-13px;width:26px;height:26px;border-radius:50%;border:1.5px solid rgba(255,255,255,.9);box-shadow:0 0 0 1px rgba(0,0,0,.35);pointer-events:none;z-index:3}
+.aim[hidden]{display:none}
 @media(max-width:760px){
 .pan{display:block;order:-2;align-self:center;font:inherit;font-size:12px;color:var(--mute);background:none;border:0;padding:0 12px 2px;cursor:pointer}
 .pan::before{content:'';display:block;width:36px;height:4px;border-radius:2px;background:currentColor;opacity:.45;margin:0 auto 3px}
@@ -209,6 +213,7 @@ body.tp .side .m:nth-child(3){display:block!important;margin-bottom:6px}
 <div class="bubble" id="bubble"></div>
 <div class="zoom"><button id="rot" aria-pressed="false" title="Поворот головы: включите и тяните пальцем или мышью. Ещё можно тянуть двумя пальцами, правой кнопкой мыши или по фону мимо лица. Клавиша R."><svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 13a8.5 8.5 0 0114.8-5.7"/><path d="M19.8 3.5v4.4h-4.4"/><path d="M21.5 13a8.5 8.5 0 01-14.8 5.7"/><path d="M6.2 22.5v-4.4h4.4"/></svg>Повернуть</button><button id="zin" aria-label="Приблизить">+</button><button id="zout" aria-label="Отдалить">−</button><button id="zfit" class="sm" aria-label="Вернуть вид анфас">анфас</button></div>
 <p class="orbit">Правая кнопка мыши или два пальца крутят голову, колесо приближает, двойной клик наводит лупу на точку.</p>
+<div class="aim" id="aim" hidden></div>
 <div class="ctx" id="ctx"></div>
 <div class="cnt" id="cnt" aria-label="Извлечено"><b id="cntN">0</b><span id="cntT">/0</span><small>извлечено</small><i id="cntC">комфорт 100%</i></div>
 <div class="toast" id="toast" role="status"></div>
@@ -288,7 +293,7 @@ const IC={pad:'<circle cx="13" cy="13" r="9"/><circle cx="13" cy="13" r="5" stro
  mask:'<path d="M4 22l8-8"/><rect x="11" y="3" width="9" height="12" rx="4.5" transform="rotate(45 15.5 9)"/>',
  hand:'<path d="M8 14V6.5a1.5 1.5 0 013 0V12M11 11V5a1.5 1.5 0 013 0v6M14 11V6a1.5 1.5 0 013 0v7M17 12.5a1.5 1.5 0 013 0v3a7 7 0 01-7 7h-1a6 6 0 01-5-3l-3-5a1.5 1.5 0 012.6-1.5L8 15.5"/>'};
 const TOOLS=[['pad','Ватный диск','Ватный диск с молочком: проведите по коже, чтобы снять себум и макияж.'],['anti','Антисептик','Хлоргексидин: протрите всё лицо до и после экстракции.'],['needle','Игла Видаля','Игла Видаля: коротко нажмите на белый бугорок или милиум, чтобы открыть устье.'],['loop','Петля Уно','Петля Уно: поставьте на комедон и держите. Давите до порога, а не до упора. Не отпуская, ведите к следующей точке.'],['vac','Вакуум','Вакуумный аппарат: зажмите и ведите насадкой по распаренной коже. Мягкие пробки вытянет сам, плотные доберите петлёй. На месте не задерживайтесь.'],['tissue','Салфетка','Салфетка: соберите всё выдавленное и капельки крови.'],['mask','Маска','Успокаивающая маска: нанесите на всё лицо, подождите и смойте.']];
-const BRMM={pad:11,anti:11,tissue:6,mask:13},VR=3.4;
+const BRMM={pad:11,anti:11,tissue:6,mask:13},VR=4.6;
 const gx=(m,f)=>S&&S.c.fem?f:m;
 const LINES={meh:['Ммм…','Щиплет немного','Терплю','Ой'],ouch:['Ай! Больно!','Аккуратнее, пожалуйста','Ой-ой-ой','Можно чуть нежнее?'],hot:['Жарко, может, хватит пара?','Мне уже горячо','Лицо горит'],pap:['Ай!!! Это же прыщ, не трогайте!'],idle:['А долго ещё?','Вы мне потом крем посоветуете?','Я чуть не уснул(а)','Как там, всё очень плохо?','У вас лёгкая рука']};
 
@@ -537,12 +542,12 @@ function vacuum(dt){const h=hover,c=S.c,R=VR*MM,st=S.st;st.vacT+=dt;
  pain(dt*(c.coup?2.2:.5));if(c.coup)addRed(h,VR*1.3,dt*.1);
  if(S.vacStill>.9){addRed(h,VR*1.1,dt*.3);pain(dt*3);hintOnce('vacS','Вакуум держат в движении. На одном месте он оставляет синяки.')}
  if(S.vacStill>2){S.vacStill=0;st.vacBr++;st.petN++;decal('pet',h.p,h.n,VR*1.3*MM,Math.random()*TAU,lesRoot);toast('Синяк от вакуума: насадка слишком долго стояла на месте.');talk('ouch')}
- const pw=.3+.7*S.soft;
+ const pw=.55+.45*S.soft;
  for(const L of S.les){if(L.done||L.broken||L.p.distanceTo(h.p)>R)continue;
   if(L.type==='pap'){if(!L.vt){L.vt=1;papule(L)}continue}
   if(L.type==='mil'||needsNeedle(L)){hintOnce('vacN','Закрытые комедоны и милиумы вакуум не вытянет: сначала прокол иглой Видаля.');continue}
-  extMark();const th=L.hard*(1-.55*S.soft),cap=th<.5?1:th<.62?.55:.28;
-  L.ext=Math.min(Math.max(L.ext,cap),L.ext+dt*pw*3.4/Math.pow(L.len/1.8,.7));
+  extMark();const th=L.hard*(1-.55*S.soft),cap=th<.62?1:th<.78?.75:.5;
+  L.ext=Math.min(Math.max(L.ext,cap),L.ext+dt*pw*7/Math.pow(L.len/1.8,.7));
   if(L.ext>=1){L.ext=1;done(L);disposeGroup(L.mesh);L.mesh=null;L.vac=true;addRed(L,L.r*2.4,.05);if(L.type==='fil')st.vacFil++;else{st.removed++;st.vacN++}pop(2.2);continue}
   if(L.ext>=cap)hintOnce('vacH','Плотная пробка застряла. Распарьте кожу сильнее или доберите петлёй Уно.');
   if(Math.abs(L.ext-(L.bx||0))>.05){L.bx=L.ext;buildPlug(L,L.ext)}}}
@@ -583,7 +588,7 @@ const SP=[];let sprite=null;
 function makeSprite(){const c=cnv(128);dot(c.getContext('2d'),64,64,64,[[0,'rgba(255,255,255,.9)'],[.5,'rgba(255,255,255,.35)'],[1,'rgba(255,255,255,0)']]);return c}
 function update(dt){const c=S.c;S.elapsed+=dt;
  if(S.steamOn){S.soft=Math.min(1,S.soft+dt/6.5);S.steamT+=dt;S.flush=Math.min(1,S.flush+dt*.015);if(S.steamT>c.steam){S.over+=dt;S.flush=Math.min(1,S.flush+dt*.06*c.pain);pain(dt*1.6);talk('hot')}}
- else{S.soft=Math.max(0,S.soft-dt/40);S.flush=Math.max(0,S.flush-dt*.008)}
+ else{S.soft=Math.max(0,S.soft-dt/(S.soft>.5?160:90));S.flush=Math.max(0,S.flush-dt*.008)}
  S.maxSoft=Math.max(S.maxSoft,S.soft);
  if(pressing&&!lock)S.P=Math.min(easy?c.pmax-.015:1.1,S.P+dt*1.9*(1.12-S.P));else S.P=Math.max(0,S.P-dt*4);
  if(pressing&&!lock&&tool==='loop')press(dt);
@@ -712,7 +717,7 @@ function buildUI(){
  $('#rot').onclick=()=>setTool(tool==='hand'?prevTool:'hand');
  $('#zin').onclick=()=>zoomAt(...ctr(),.7);$('#zout').onclick=()=>zoomAt(...ctr(),1/.7);$('#zfit').onclick=()=>home();
  addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input'))return;if('rRкК'.includes(e.key)&&e.key){$('#rot').click();return}const n=+e.key;if(n>=1&&n<=TOOLS.length)setTool(TOOLS[n-1][0]);else if('sSыЫ'.includes(e.key)&&e.key)toggleSteam()})}
-const TOFF=0;let soy=TOFF,loupePt=null;function aimAt(){}
+const TOFF=64;let soy=0,loupePt=null;function aimAt(x,y){const a=$('#aim');if(x==null||!soy){a.hidden=true;return}const r=stage.getBoundingClientRect();a.hidden=false;a.style.transform=`translate(${x-r.left}px,${y-r.top}px)`}
 function drawLoupe(){const lc=$('#loupe');if(!loupePt||!S||!S.running||tool==='hand'){lc.hidden=true;return}
  const c=renderer.domElement,r=c.getBoundingClientRect(),k=c.width/r.width,L=124,Z=2.2,src=L/Z*k,fx=loupePt.x-r.left,fy=loupePt.y-r.top;
  let lx=fx-L/2,ly=fy-L/2-100;if(ly<4){ly=fy-L/2;lx=fx>r.width/2?fx-L/2-110:fx-L/2+110}
@@ -726,13 +731,14 @@ function bindPointer(){const el=renderer.domElement,ptrs=new Map();let multi=fal
  el.addEventListener('pointerdown',e=>{ensureAudio();ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});if(ptrs.size>1){multi=true;orb=null;tUp();hover=null;if(ptrs.size===2)g2=two();return}
   if(e.button!==0)return;try{el.setPointerCapture(e.pointerId)}catch(_){}
   if(tool==='hand'){tapStart={x:e.clientX,y:e.clientY,t:performance.now()};orb={x:e.clientX,y:e.clientY};return}
-  let oy=e.pointerType==='touch'?TOFF:0,h=hitAt(e.clientX,e.clientY-oy);if(!h&&oy){oy=0;h=hitAt(e.clientX,e.clientY)}
+  let oy=e.pointerType==='touch'&&(tool==='loop'||tool==='vac')?TOFF:0,h=hitAt(e.clientX,e.clientY-oy);if(!h&&oy){oy=0;h=hitAt(e.clientX,e.clientY)}
   if(!h){orb={x:e.clientX,y:e.clientY};return}
   soy=oy;if(e.pointerType==='touch')aimAt(e.clientX,e.clientY-oy);pendMove=null;tDown(h)});
  el.addEventListener('pointermove',e=>{if(ptrs.has(e.pointerId))ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});if(multi){if(g2&&ptrs.size===2){const n=two();orbitBy(n.mx-g2.mx,n.my-g2.my);zoomAt(n.mx,n.my,g2.d/n.d);g2=n}return}if(orb&&ptrs.has(e.pointerId)){orbitBy(e.clientX-orb.x,e.clientY-orb.y);orb={x:e.clientX,y:e.clientY};return}if(e.pointerType!=='mouse'&&!ptrs.has(e.pointerId))return;if(tool==='hand')return;const oy=e.pointerType==='touch'?soy:0;if(e.pointerType==='touch')aimAt(e.clientX,e.clientY-oy);pendMove={x:e.clientX,y:e.clientY-oy}});
  const up=e=>{ptrs.delete(e.pointerId);aimAt(null);if(e.pointerType!=='mouse')pendMove=null;g2=null;orb=null;if(!ptrs.size){if(tool==='hand'&&tapStart&&!multi&&performance.now()-tapStart.t<300&&hyp(e.clientX-tapStart.x,e.clientY-tapStart.y)<8){const h=hitAt(e.clientX,e.clientY);if(h)focusTo=h.p}tapStart=null;multi=false}tUp();if(e.pointerType!=='mouse')hover=null};
  el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
  el.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&!down)hover=null});
+ stage.addEventListener('contextmenu',e=>e.preventDefault());stage.addEventListener('selectstart',e=>e.preventDefault());
  el.addEventListener('dblclick',e=>{const h=hitAt(e.clientX,e.clientY);if(h)focusTo=h.p});
  el.addEventListener('contextmenu',e=>e.preventDefault());
  el.addEventListener('wheel',e=>{e.preventDefault();zoomAt(e.clientX,e.clientY,Math.exp(e.deltaY*(e.ctrlKey?.01:.0015)))},{passive:false})}
