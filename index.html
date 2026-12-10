@@ -581,12 +581,13 @@ function tMove(h){hover=h;if(!down||!S||!S.running||!h)return;
 function tUp(){down=false;pressing=false;lock=false;lastHit=null;vhum(false)}
 function toggleSteam(){if(!S||!S.running)return;ensureAudio();S.steamOn=!S.steamOn;
  if(S.steamOn&&cov(gClean)<.6&&!S.st.steamEarly){S.st.steamEarly=true;toast('Распаривают уже очищенную кожу, иначе себум и косметика уходят глубже в поры.')}hiss(S.steamOn)}
-function washMask(){if(!S||S.maskDone||!S.maskStart||S.elapsed-S.maskStart<10)return;maskX.clearRect(0,0,2048,2048);gMask.fill(0);S.maskDone=true;S.maskT=S.elapsed;S.redK=Math.max(.3,S.redK*.45);S.flush=0;compDirty=true;S.comfort=Math.min(100,S.comfort+10);say('Ммм, прохладно и приятно');toast('Маска смыта. Покраснения заметно меньше.')}
+function washMask(){if(!S||S.maskDone||!S.maskStart||S.elapsed-S.maskStart<10)return;maskX.clearRect(0,0,2048,2048);gMask.fill(0);S.maskDone=true;S.maskT=S.elapsed;S.redGoal=.06;S.flush=0;compDirty=true;S.comfort=Math.min(100,S.comfort+10);say('Ммм, прохладно и приятно');toast('Маска смыта. Покраснения заметно меньше.')}
 
 /* loop */
 const SP=[];let sprite=null;
 function makeSprite(){const c=cnv(128);dot(c.getContext('2d'),64,64,64,[[0,'rgba(255,255,255,.9)'],[.5,'rgba(255,255,255,.35)'],[1,'rgba(255,255,255,0)']]);return c}
 function update(dt){const c=S.c;S.elapsed+=dt;
+ if(S.redGoal!=null&&S.redK>S.redGoal){S.redK=Math.max(S.redGoal,S.redK-dt*.45);compDirty=true}
  if(S.steamOn){S.soft=Math.min(1,S.soft+dt/6.5);S.steamT+=dt;S.flush=Math.min(1,S.flush+dt*.015);if(S.steamT>c.steam){S.over+=dt;S.flush=Math.min(1,S.flush+dt*.06*c.pain);pain(dt*1.6);talk('hot')}}
  else{S.soft=Math.max(0,S.soft-dt/(S.soft>.5?160:90));S.flush=Math.max(0,S.flush-dt*.008)}
  S.maxSoft=Math.max(S.maxSoft,S.soft);
@@ -628,6 +629,7 @@ function frame(t){const dt=Math.min(.05,(t-last)/1000);last=t;
  requestAnimationFrame(frame)}
 
 /* protocol, hints, ui tick */
+function toolStep(){return tool==='pad'?0:tool==='mask'?5:tool==='anti'?(S.st.firstExt?4:2):-1}
 function stepPct(i){const st=S.st,f=v=>Math.min(99,Math.round(v*100));return[f(cov(gClean)/.6),f(S.soft/.7),f(cov(gAnti)/.5),f(st.removable?st.removed/st.removable/.7:1),f(st.lastExt>0?cov(gAnti,st.lastExt)/.5:0),f(S.maskStart?1:cov(gMask)/.55)][i]}
 function proto(fin){const st=S.st,r=[];
  r.push(cov(gClean)>=.6?'ok':fin?'no':'');
@@ -648,8 +650,8 @@ function hintText(p){if(!S.running)return'Выберите клиента и п�
  return'Протокол выполнен. Можно завершать приём.'}
 const fmt=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
 setInterval(()=>{if(!S)return;const p=proto(false),cur=S.running?p.findIndex(x=>x!=='ok'):-1;
- const pe=$('#proto');pe.innerHTML=STEPS.map((n,i)=>`<li class="${p[i]==='ok'&&S.running?'ok':p[i]==='no'?'no':i===cur?'cur':''}">${p[i]==='ok'&&S.running?'✓ ':''}${n}${i===cur&&p[i]===''?` <em>${stepPct(i)}%</em>`:''}</li>`).join('');
- if(cur!==lastCur){lastCur=cur;const li=pe.children[Math.max(0,cur)];if(li)pe.scrollTo({left:li.offsetLeft-pe.offsetLeft-40,behavior:'smooth'})}
+ const pe=$('#proto');pe.innerHTML=STEPS.map((n,i)=>`<li class="${p[i]==='ok'&&S.running?'ok':p[i]==='no'?'no':i===cur?'cur':''}">${p[i]==='ok'&&S.running?'✓ ':''}${n}${p[i]===''&&S.running&&(i===cur||i===toolStep())?` <em>${stepPct(i)}%</em>`:''}</li>`).join('');
+ const ts=S.running?toolStep():-1,fi=ts>=0&&p[ts]===''?ts:cur;if(fi!==lastCur){lastCur=fi;const li=pe.children[Math.max(0,fi)];if(li)pe.scrollLeft=li.offsetLeft-pe.offsetLeft-40}
  const h=hintText(p);if($('#hint').textContent!==h)$('#hint').textContent=h;
  $('#clock').textContent=fmt(S.elapsed);
  const ph=PHONE.matches;const sb=$('#steam');sb.textContent=S.steamOn?`Выключить пар (${Math.round(S.steamT)} с)`:ph?'Включить пар':'Вапоризатор';
@@ -659,7 +661,7 @@ setInterval(()=>{if(!S)return;const p=proto(false),cur=S.running?p.findIndex(x=>
  if(ph)wb.hidden=!(S.running&&S.maskStart&&!S.maskDone);else wb.hidden=false},250);
 
 /* results */
-function finish(){if(!S.running)return;S.running=false;S.steamOn=false;hiss(false);pressing=false;compose(true);
+function finish(){if(S&&S.redGoal!=null&&S.redK>S.redGoal){S.redK=S.redGoal;compDirty=true;compose(true)}if(!S.running)return;S.running=false;S.steamOn=false;hiss(false);pressing=false;compose(true);
  const after=snap(),st=S.st,c=S.c,lo=S.les.filter(L=>L.loose).length,frac=st.removable?st.removed/st.removable:1,pr=proto(true),nOk=pr.filter(x=>x==='ok').length;
  const trauma=(c.coup?Math.min(3,st.vacT*.4):0)+st.petN+st.broken*.5+st.extraP*.4+st.pap*2+S.over*.15;
  let sc=45*frac+3*nOk+15*Math.max(0,S.comfort)/100+12*(1-Math.min(1,trauma/6))+(st.removed?10*(1-Math.min(1,lo/Math.max(4,st.removed*.3))):0)-Math.min(6,st.fil*.3);
