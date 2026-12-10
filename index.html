@@ -138,6 +138,15 @@ button{font:inherit;color:inherit}
 }
 @media(max-width:480px){.tray{gap:4px}.tool{flex:1 1 0;min-width:0;padding:5px 1px;font-size:10px;letter-spacing:-.2px}.tool svg{width:22px;height:22px}}
 button{touch-action:manipulation}
+.pan{display:none}
+@media(max-width:760px){
+.pan{display:block;order:-2;align-self:center;font:inherit;font-size:12px;color:var(--mute);background:none;border:0;padding:0 12px 2px;cursor:pointer}
+.pan::before{content:'';display:block;width:36px;height:4px;border-radius:2px;background:currentColor;opacity:.45;margin:0 auto 3px}
+.side.min{gap:6px;padding-top:6px}
+.side.min .hint,.side.min .acts,.side.min .m:nth-child(2),.side.min .m:nth-child(4){display:none}
+.side.min .meters{grid-template-columns:1fr 1fr}
+.pmin .proto{display:none}
+}
 @media(prefers-reduced-motion:reduce){.bubble,.toast{transition:none}}
 </style>
 </head>
@@ -158,7 +167,8 @@ button{touch-action:manipulation}
 <div class="toast" id="toast" role="status"></div>
 <div class="load" id="load">Загружаем 3D-модель…</div>
 </section>
-<aside class="side">
+<aside class="side" id="side">
+<button class="pan" id="pan" aria-expanded="true">Скрыть панель</button>
 <div class="ccard"><h2 id="cname">Клиент</h2><p id="cnote"></p></div>
 <div class="meters">
 <div class="m"><label>Комфорт клиента <b id="vCom">100%</b></label><div class="bar"><i id="bCom"></i></div></div>
@@ -245,7 +255,7 @@ const GS=32,GN=32,valid=new Uint8Array(GN*GN);let validN=0;
 function cov(a,t=0){let n=0;for(let i=0;i<a.length;i++)if(valid[i]&&a[i]>t)n++;return n/validN}
 
 let T3=null,renderer,scene,camera,controls,head,MM=.045,MMR=.03,HOME=null,geoA=null,COL,SPEC,NRM,detailTex,headMat;
-let finAt=0,easy=1,pendMove=null,prevTool='pad',orb=null,ci=0,real=1,amt=1,S=null,tool='pad',down=false,pressing=false,lock=false,target=null,hover=null,lastHit=null,pal=null,ready=false;
+const MOB=matchMedia('(pointer:coarse)').matches||innerWidth<760;let PR=Math.min(MOB?1.25:1.5,devicePixelRatio||1),fpsT=0,fpsN=0,fxClean=true,metT=0,finAt=0,easy=1,pendMove=null,prevTool='pad',orb=null,ci=0,real=1,amt=1,S=null,tool='pad',down=false,pressing=false,lock=false,target=null,hover=null,lastHit=null,pal=null,ready=false;
 const baseC=cnv(2048),redC=cnv(512),maskC=cnv(512),ovC=cnv(512),specMatte=cnv(512),oilC=cnv(512),specC=cnv(512);
 const redX=redC.getContext('2d'),maskX=maskC.getContext('2d'),oilX=oilC.getContext('2d');
 redX.setTransform(.25,0,0,.25,0,0);maskX.setTransform(.25,0,0,.25,0,0);oilX.setTransform(.5,0,0,.5,0,0);specMatte.getContext('2d').setTransform(.5,0,0,.5,0,0);
@@ -327,8 +337,8 @@ function paintBase(c){const g=baseC.getContext('2d');g.drawImage(MD.col,0,0,2048
  for(const x of[redX,maskX])x.clearRect(0,0,2048,2048);compDirty=specDirty=baseDirty=true}
 function compose(force){const now=performance.now();
  if(baseDirty){baseTex.needsUpdate=true;baseDirty=false}
- if(compDirty&&(force||now-lastCompose>90)){const g=ovC.getContext('2d');g.clearRect(0,0,512,512);g.globalAlpha=S?S.redK:1;g.drawImage(redC,0,0);g.globalAlpha=.82;g.drawImage(maskC,0,0);g.globalAlpha=1;ovTex.needsUpdate=true;compDirty=false;lastCompose=now}
- if(specDirty&&(force||now-lastSpec>120)){const g=specC.getContext('2d');g.drawImage(specMatte,0,0);g.drawImage(oilC,0,0);specTex.needsUpdate=true;specDirty=false;lastSpec=now}}
+ if(compDirty&&(force||now-lastCompose>(MOB?160:90))){const g=ovC.getContext('2d');g.clearRect(0,0,512,512);g.globalAlpha=S?S.redK:1;g.drawImage(redC,0,0);g.globalAlpha=.82;g.drawImage(maskC,0,0);g.globalAlpha=1;ovTex.needsUpdate=true;compDirty=false;lastCompose=now}
+ if(specDirty&&(force||now-lastSpec>(MOB?240:120))){const g=specC.getContext('2d');g.drawImage(specMatte,0,0);g.drawImage(oilC,0,0);specTex.needsUpdate=true;specDirty=false;lastSpec=now}}
 const addRed=(L,rmm,a)=>{const r=rmm*L.tpm;dot(redX,L.ux*2,L.uy*2,r,[[0,`rgba(220,55,55,${clamp(a,0,1)})`],[1,'rgba(220,55,55,0)']]);compDirty=true};
 
 /* lesions */
@@ -406,7 +416,7 @@ function zoomAt(cx,cy,f){const h=hitAt(cx,cy),p=h?h.p:controls.target.clone(),np
  camera.position.copy(np);controls.target.copy(nt);focusTo=null;controls.update()}
 function orbitBy(dx,dy){const o=camera.position.clone().sub(controls.target),sp=new T3.Spherical().setFromVector3(o);const k=2.5/Math.max(300,stage.clientHeight);sp.theta=clamp(sp.theta-dx*k,controls.minAzimuthAngle,controls.maxAzimuthAngle);sp.phi=clamp(sp.phi-dy*k,controls.minPolarAngle,controls.maxPolarAngle);camera.position.copy(controls.target).add(new T3.Vector3().setFromSpherical(sp));controls.update()}
 const ctr=()=>{const r=renderer.domElement.getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]};
-function resize(){const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;const d=Math.min(1.5,devicePixelRatio||1);fx.width=w*d;fx.height=h*d;if(renderer){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}}
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;const d=MOB?1:PR;fx.width=w*d;fx.height=h*d;fxClean=false;if(renderer){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}}
 const ray=()=>ray.r||(ray.r=new T3.Raycaster());
 function hitAt(cx,cy){const r=renderer.domElement.getBoundingClientRect(),v=new T3.Vector2((cx-r.left)/r.width*2-1,-(cy-r.top)/r.height*2+1);ray().setFromCamera(v,camera);const h=ray().intersectObject(head,false)[0];if(!h)return null;
  const{a,b,c}=h.face,P=i=>new T3.Vector3(geoA.pos[i*3],geoA.pos[i*3+1],geoA.pos[i*3+2]),A=P(a),B=P(b),C=P(c),n=faceN(a,b,c,A,B,C);
@@ -545,6 +555,7 @@ function updTools(){const show=S&&S.running&&hover&&tool!=='hand';for(const k in
  else{const b=tools.brush;orient(b,h.p,h.n,.004);b.scale.setScalar(BRMM[tool]*MM);const col=tool==='anti'?0xd7e8ff:tool==='mask'?0xe4e6de:0xffffff;b.userData.discM.color.setHex(col);b.userData.discM.opacity=tool==='tissue'?.45:.28;b.visible=true}}
 function steamParts(dt){const W=stage.clientWidth,H=stage.clientHeight;if(S&&S.steamOn&&S.running){S.spawn+=dt*14;while(S.spawn>1){S.spawn--;SP.push({x:W*(.15+Math.random()*.7),y:H+40,r:50+Math.random()*90,vx:(Math.random()-.5)*24,vy:-(40+Math.random()*50),l:0,m:3+Math.random()*2.5})}}
  for(const p of SP){p.l+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.r+=dt*14}for(let i=SP.length-1;i>=0;i--)if(SP[i].l>SP[i].m)SP.splice(i,1);
+ if(!SP.length){if(!fxClean){fxx.setTransform(1,0,0,1,0,0);fxx.clearRect(0,0,fx.width,fx.height);fxClean=true}return}fxClean=false;
  const d=fx.width/Math.max(1,W);fxx.setTransform(1,0,0,1,0,0);fxx.clearRect(0,0,fx.width,fx.height);fxx.setTransform(d,0,0,d,0,0);for(const p of SP){fxx.globalAlpha=Math.sin(Math.PI*p.l/p.m)*.2;fxx.drawImage(sprite,p.x-p.r,p.y-p.r,p.r*2,p.r*2)}fxx.globalAlpha=1}
 const pct=v=>Math.round(clamp(v,0,1)*100)+'%';
 function meters(){const c=S.c,st=S.st,T=pressing?target:null;
@@ -560,7 +571,8 @@ function frame(t){const dt=Math.min(.05,(t-last)/1000);last=t;
   if(focusTo){const d=focusTo.clone().sub(controls.target).multiplyScalar(.15);controls.target.add(d);camera.position.add(d);if(d.length()<1e-4)focusTo=null}
   controls.update();
   const f=S.flush,w=clamp(1-(S.elapsed-S.lastAnti)/6,0,1),tn=S.c.tint;headMat.color.setRGB(tn[0],tn[1]*(1-.07*f),tn[2]*(1-.09*f));headMat.specular.setScalar(.09+.18*w+.06*S.soft);
-  compose();updTools();renderer.render(scene,camera);steamParts(dt);meters()}
+  compose();updTools();renderer.render(scene,camera);steamParts(dt);if(t-metT>100){metT=t;meters()}
+  fpsT+=dt;fpsN++;if(fpsT>2.5){const fps=fpsN/fpsT;fpsT=0;fpsN=0;if(fps<40&&PR>1){PR=Math.max(1,PR-.25);renderer.setPixelRatio(PR);resize()}}}
  requestAnimationFrame(frame)}
 
 /* protocol, hints, ui tick */
@@ -668,7 +680,7 @@ async function init(){
  if(!window.THREE||!THREE.GLTFLoader||!THREE.OrbitControls){$('#load').textContent='Не удалось загрузить 3D-движок. Проверьте интернет и обновите страницу.';return}
  T3=THREE;sprite=makeSprite();
  try{renderer=new T3.WebGLRenderer({antialias:true})}catch(e){$('#load').textContent='Браузер не поддерживает WebGL, 3D-сцену показать не получится.';return}
- renderer.setPixelRatio(Math.min(1.5,devicePixelRatio||1));renderer.outputEncoding=T3.sRGBEncoding;renderer.toneMapping=T3.ACESFilmicToneMapping;renderer.toneMappingExposure=.95;renderer.domElement.id='gl';stage.prepend(renderer.domElement);
+ renderer.setPixelRatio(PR);renderer.outputEncoding=T3.sRGBEncoding;renderer.toneMapping=T3.ACESFilmicToneMapping;renderer.toneMappingExposure=.95;renderer.domElement.id='gl';stage.prepend(renderer.domElement);
  scene=new T3.Scene();camera=new T3.PerspectiveCamera(30,1,.05,300);scene.add(camera);
  scene.add(new T3.HemisphereLight(0xfff1e8,0x3a2520,.5));
  const key=new T3.DirectionalLight(0xfff3e8,1.05);key.position.set(-2.5,3.5,4);camera.add(key);key.target.position.set(0,0,-10);camera.add(key.target);
@@ -680,7 +692,7 @@ async function init(){
  gltf.scene.traverse(o=>{if(o.isMesh&&!head)head=o});scene.add(head);head.updateMatrixWorld(true);
  geoA=geoOf(head);
  const e1=uvTo3D(EYES[0][0],EYES[0][1]),e2=uvTo3D(EYES[1][0],EYES[1][1]);MMR=e1&&e2?e1.p.distanceTo(e2.p)/63:.02;MM=MMR*1.5;
- baseTex=new T3.CanvasTexture(baseC);baseTex.encoding=T3.sRGBEncoding;baseTex.flipY=true;baseTex.anisotropy=8;
+ baseTex=new T3.CanvasTexture(baseC);baseTex.encoding=T3.sRGBEncoding;baseTex.flipY=true;baseTex.anisotropy=MOB?4:8;
  ovTex=new T3.CanvasTexture(ovC);ovTex.encoding=T3.sRGBEncoding;ovTex.flipY=true;
  specTex=new T3.CanvasTexture(specC);specTex.flipY=true;
  detailTex=makeDetail();
@@ -699,7 +711,11 @@ async function init(){
  pads=MODELS.m.pads;tools=makeTools();bindPointer();resize();home();
  ready=true;$('#go').disabled=false;preview(ci);$('#load').hidden=true;requestAnimationFrame(frame)}
 function start(data){data=data||{};if(CLIENTS[data.ci])ci=data.ci;if(data.real===0||data.real===1)real=data.real;if(data.easy===0||data.easy===1)easy=data.easy;if(typeof data.amt==='number'&&data.amt>=.2&&data.amt<=2.5)amt=data.amt;
- buildUI();const ro=new ResizeObserver(resize);ro.observe(stage);init()}
+ buildUI();
+ const side=$('#side'),pan=$('#pan'),setMin=v=>{side.classList.toggle('min',v);document.body.classList.toggle('pmin',v);pan.textContent=v?'Показать панель':'Скрыть панель';pan.setAttribute('aria-expanded',String(!v));try{localStorage.setItem('kc-min',v?'1':'')}catch(e){}};
+ try{if(localStorage.getItem('kc-min'))setMin(true)}catch(e){}
+ pan.onclick=()=>setMin(!side.classList.contains('min'));
+ const ro=new ResizeObserver(resize);ro.observe(stage);init()}
 try{window.claude?.hot?.snapshot?.(()=>({ci,real,amt,easy}))}catch(e){}
 if(window.claude?.hot?.ready)window.claude.hot.ready(start);else start(window.claude?.hot?.data??{});
 }
