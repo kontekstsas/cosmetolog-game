@@ -209,7 +209,6 @@ body.tp .side .m:nth-child(3){display:block!important;margin-bottom:6px}
 <div class="bubble" id="bubble"></div>
 <div class="zoom"><button id="rot" aria-pressed="false" title="Поворот головы: включите и тяните пальцем или мышью. Ещё можно тянуть двумя пальцами, правой кнопкой мыши или по фону мимо лица. Клавиша R."><svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 13a8.5 8.5 0 0114.8-5.7"/><path d="M19.8 3.5v4.4h-4.4"/><path d="M21.5 13a8.5 8.5 0 01-14.8 5.7"/><path d="M6.2 22.5v-4.4h4.4"/></svg>Повернуть</button><button id="zin" aria-label="Приблизить">+</button><button id="zout" aria-label="Отдалить">−</button><button id="zfit" class="sm" aria-label="Вернуть вид анфас">анфас</button></div>
 <p class="orbit">Правая кнопка мыши или два пальца крутят голову, колесо приближает, двойной клик наводит лупу на точку.</p>
-<canvas class="loupe" id="loupe" width="248" height="248" hidden></canvas>
 <div class="ctx" id="ctx"></div>
 <div class="cnt" id="cnt" aria-label="Извлечено"><b id="cntN">0</b><span id="cntT">/0</span><small>извлечено</small><i id="cntC">комфорт 100%</i></div>
 <div class="toast" id="toast" role="status"></div>
@@ -619,7 +618,7 @@ function frame(t){const dt=Math.min(.05,(t-last)/1000);last=t;
   if(focusTo){const d=focusTo.clone().sub(controls.target).multiplyScalar(.15);controls.target.add(d);camera.position.add(d);if(d.length()<1e-4)focusTo=null}
   controls.update();
   const f=S.flush,w=clamp(1-(S.elapsed-S.lastAnti)/6,0,1),tn=S.c.tint;headMat.color.setRGB(tn[0],tn[1]*(1-.07*f),tn[2]*(1-.09*f));headMat.specular.setScalar(.09+.18*w+.06*S.soft);
-  compose();updTools();renderer.render(scene,camera);drawLoupe();steamParts(dt);if(t-metT>100){metT=t;meters()}
+  compose();updTools();renderer.render(scene,camera);steamParts(dt);if(t-metT>100){metT=t;meters()}
   fpsT+=dt;fpsN++;if(fpsT>2.5){const fps=fpsN/fpsT;fpsT=0;fpsN=0;if(fps<40&&PR>1){PR=Math.max(1,PR-.25);renderer.setPixelRatio(PR);resize()}}}
  requestAnimationFrame(frame)}
 
@@ -713,7 +712,7 @@ function buildUI(){
  $('#rot').onclick=()=>setTool(tool==='hand'?prevTool:'hand');
  $('#zin').onclick=()=>zoomAt(...ctr(),.7);$('#zout').onclick=()=>zoomAt(...ctr(),1/.7);$('#zfit').onclick=()=>home();
  addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input'))return;if('rRкК'.includes(e.key)&&e.key){$('#rot').click();return}const n=+e.key;if(n>=1&&n<=TOOLS.length)setTool(TOOLS[n-1][0]);else if('sSыЫ'.includes(e.key)&&e.key)toggleSteam()})}
-const TOFF=0;let soy=TOFF,loupePt=null;function aimAt(x,y){loupePt=x==null?null:{x,y};if(!loupePt)$('#loupe').hidden=true}
+const TOFF=0;let soy=TOFF,loupePt=null;function aimAt(){}
 function drawLoupe(){const lc=$('#loupe');if(!loupePt||!S||!S.running||tool==='hand'){lc.hidden=true;return}
  const c=renderer.domElement,r=c.getBoundingClientRect(),k=c.width/r.width,L=124,Z=2.2,src=L/Z*k,fx=loupePt.x-r.left,fy=loupePt.y-r.top;
  let lx=fx-L/2,ly=fy-L/2-100;if(ly<4){ly=fy-L/2;lx=fx>r.width/2?fx-L/2-110:fx-L/2+110}
