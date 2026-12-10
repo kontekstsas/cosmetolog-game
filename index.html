@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Кабинет косметолога</title>
+<meta name="claude:search" content="Браузерная 3D-игра-симулятор механической чистки лица. Игрок в роли косметолога вращает объёмную голову клиента и проводит процедуру по протоколу: очищение ватным диском, распаривание вапоризатором, антисептик, экстракция комедонов петлёй Уно и иглой Видаля, салфетка и успокаивающая маска. Реалистичный 3D-скан лица, четыре клиента с разными типами кожи, итог с фото до и после. Похоже на игры про выдавливание чёрных точек.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE clinical and calm, with a little humour in the client's lines
+   IDEA a cosmetologist's couch: a lamp-lit 3D head on the couch, an instrument tray, a procedure card
+   PICTURE a rotatable 3D head scan with pores, plugs as real 3D tubes, steel instruments, steam
+   COLOUR white clinic ground, powder-rose instrument tray, claret for warnings, warm skin as the picture
+   TYPE Onest 700 for headings, Onest for text
+   LAYOUT laptop: 3D head left, meters and tray column right; phone: head on top, meters and tool strip below */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141012);--ink:light-dark(#21171a,#f3ebe9);--mute:light-dark(#6e5c60,#b9a9ab);--rose:light-dark(#f5e2dd,#261b1d);--line:light-dark(#e5cbc4,#3f2e31);--acc:light-dark(#a51f3c,#ff8197);--chip:light-dark(#ffffff,#1c1416)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 Onest,system-ui,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit}
+#app{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr)}
+.top{display:flex;align-items:center;gap:8px 16px;padding:10px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.top h1{font-size:20px;line-height:1.1;margin:0;font-weight:700;letter-spacing:-.01em;white-space:nowrap}
+.who{color:var(--mute);font-size:14px;white-space:nowrap}
+.proto{display:flex;gap:6px;list-style:none;margin:0;padding:0;overflow-x:auto;flex:1 1 380px;scrollbar-width:none}
+.proto li{flex:none;font-size:13px;padding:4px 10px;border-radius:99px;border:1px solid var(--line);color:var(--mute);white-space:nowrap}
+.proto li.cur{border-color:var(--ink);color:var(--ink);font-weight:600}
+.proto li.ok{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.proto li.no{border-color:var(--acc);color:var(--acc)}
+.meta{display:flex;gap:8px;align-items:center;margin-left:auto}
+.clock{font-variant-numeric:tabular-nums;font-weight:600}
+.btn{min-height:42px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--chip);cursor:pointer;font-weight:500}
+.btn:hover:not(:disabled){border-color:var(--ink)}
+.btn:focus-visible,.tool:focus-visible,.cl:focus-visible,.seg button:focus-visible,.zoom button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.btn.main{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.btn:disabled{opacity:.45;cursor:default}
+.work{display:grid;grid-template-columns:minmax(0,1fr) 316px;min-height:0}
+.stage{position:relative;background:radial-gradient(ellipse at 50% 40%,#3a2722,#140c0a 75%);overflow:hidden;touch-action:none;min-height:0}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#gl{touch-action:none;cursor:none}
+#gl.pan{cursor:grab}
+#fx{pointer-events:none}
+.side{background:var(--rose);border-left:1px solid var(--line);padding:14px;display:flex;flex-direction:column;gap:14px;overflow:auto}
+.ccard h2{font-size:17px;margin:0;line-height:1.2}
+.ccard p{margin:4px 0 0;color:var(--mute);font-size:14px}
+.meters{display:grid;gap:9px}
+.m label{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--mute)}
+.m b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar{position:relative;height:8px;border-radius:9px;background:color-mix(in srgb,var(--ink) 12%,transparent);margin-top:4px}
+.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:9px;background:var(--ink);width:0}
+.bar i.hot{background:var(--acc)}
+.bar u{position:absolute;top:0;bottom:0;border-radius:9px;background:color-mix(in srgb,var(--ink) 16%,transparent)}
+.bar s{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:var(--acc);border-radius:2px}
+.bar s.th{background:var(--mute)}
+.bar s[hidden]{display:none}
+.tray{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.tool{display:flex;align-items:center;gap:8px;min-height:46px;padding:6px 10px;border-radius:12px;border:1px solid var(--line);background:var(--chip);cursor:pointer;text-align:left;font-size:14px;line-height:1.15}
+.tool svg{width:26px;height:26px;flex:none}
+.tool kbd{margin-left:auto;font:12px Onest,sans-serif;color:var(--mute)}
+.tool[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tool[aria-pressed=true] kbd{color:inherit;opacity:.6}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.acts .wide{grid-column:1/-1}
+.hint{margin:0;font-size:14px;padding:10px 12px;border-radius:12px;background:var(--chip);border:1px solid var(--line)}
+.bubble{position:absolute;left:82px;top:14px;max-width:min(320px,70%);background:#fff;color:#21171a;padding:8px 12px;border-radius:14px 14px 14px 4px;font-size:14px;box-shadow:0 2px 10px rgba(0,0,0,.25);opacity:0;transform:translateY(-6px);transition:opacity .25s,transform .25s;pointer-events:none}
+.bubble.show{opacity:1;transform:none}
+.bubble b{display:block;font-size:12px;color:#8a7478;font-weight:500}
+.toast{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);width:max-content;max-width:min(520px,92%);background:rgba(25,16,16,.9);color:#fff;padding:9px 14px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;text-align:center}
+.toast.show{opacity:1}
+.zoom{position:absolute;left:12px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;z-index:3}
+.zoom #rot{width:58px;height:auto;padding:8px 0 6px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;line-height:1.1}
+.zoom #rot svg{width:26px;height:26px}
+.zoom #rot[aria-pressed=true]{background:var(--acc);color:#fff}
+.zoom button{width:44px;height:44px;border-radius:12px;border:0;background:rgba(255,255,255,.88);color:#21171a;font-size:20px;cursor:pointer}
+.zoom button.sm{font-size:12px}
+.orbit{position:absolute;left:12px;bottom:12px;color:rgba(255,240,235,.7);font-size:12px;pointer-events:none;max-width:60%}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:#f3e6e2;font-size:15px;background:#1b1210;text-align:center;padding:20px}
+.load[hidden]{display:none}
+.ov{position:fixed;inset:0;background:rgba(22,12,12,.42);display:grid;place-items:center;padding:16px;z-index:5;overflow:auto}
+.ov[hidden]{display:none}
+.card{background:var(--bg);color:var(--ink);border-radius:18px;max-width:800px;width:100%;padding:clamp(18px,3vw,30px);box-shadow:0 10px 40px rgba(0,0,0,.35);max-height:100%;overflow:auto}
+.card h2{font-size:clamp(28px,4.4vw,42px);line-height:1.05;letter-spacing:-.02em;margin:0 0 8px;text-wrap:balance}
+.card h3{font-size:16px;margin:14px 0 0}
+.lead{margin:0 0 16px;color:var(--mute);max-width:64ch}
+.cls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:8px}
+.cl{display:grid;grid-template-columns:40px minmax(0,1fr);gap:2px 12px;text-align:left;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--chip);cursor:pointer;align-items:start}
+.cl[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.cl i{grid-row:span 3;width:40px;height:40px;border-radius:50%;box-shadow:inset -6px -8px 12px rgba(0,0,0,.18)}
+.cl b{font-size:16px}
+.cl span{font-size:13px;color:var(--mute)}
+.cl em{font-style:normal;font-size:12px;color:var(--acc);font-weight:600}
+.opts{display:flex;flex-wrap:wrap;gap:12px 24px;margin:16px 0}
+.opt{display:grid;gap:6px;font-size:13px;color:var(--mute)}
+#amt{width:100%;max-width:260px;accent-color:var(--acc)}
+.opt label b{color:var(--ink,#fff)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:var(--chip);padding:8px 14px;min-height:42px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.how{font-size:13px;color:var(--mute);margin:14px 0 0;max-width:72ch}
+.credit{font-size:12px;color:var(--mute);margin:8px 0 0}
+.credit a{color:inherit}
+.ba{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.ba figure{margin:0}
+.ba img{width:100%;border-radius:12px;display:block;aspect-ratio:4/5;object-fit:cover;background:#1b1210}
+.ba figcaption{font-size:13px;color:var(--mute);margin-top:4px}
+.score{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.score strong{font-size:clamp(52px,9vw,76px);line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.score span{font-size:20px;font-weight:600}
+.quote{margin:10px 0;padding:12px 14px;background:var(--rose);border-radius:12px;font-size:15px}
+.quote b{display:block;font-size:12px;color:var(--mute);font-weight:500}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:0 20px;margin:12px 0;padding:0;list-style:none}
+.stats li{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding:6px 0;font-size:14px}
+.stats b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.tips{margin:8px 0 16px;padding-left:18px;font-size:14px}
+.tips li{margin:4px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+@media(max-width:760px){
+.work{display:flex;flex-direction:column}
+.stage{flex:1 1 0;min-height:240px}
+.side{flex:0 1 auto;border-left:0;border-top:1px solid var(--line);padding:10px 12px;gap:8px;max-height:56%}
+.m label{font-size:12px}
+.ccard,.orbit{display:none}
+.hint{font-size:13px;padding:7px 10px;order:-1}
+.meters{grid-template-columns:1fr 1fr;gap:6px 14px}
+.tray{display:flex;overflow-x:auto;gap:6px;scrollbar-width:none}
+.tool{flex:1 0 64px;flex-direction:column;justify-content:center;gap:2px;min-width:64px;font-size:11.5px;text-align:center;padding:6px 3px}
+.tool kbd{display:none}
+.acts{grid-template-columns:1fr 1fr 1fr}
+.acts .wide{grid-column:auto}
+.top{padding:8px 12px}
+.top h1{font-size:17px}
+.proto{order:5;flex-basis:100%}
+}
+@media(max-width:480px){.tray{gap:4px}.tool{flex:1 1 0;min-width:0;padding:5px 1px;font-size:10px;letter-spacing:-.2px}.tool svg{width:22px;height:22px}}
+button{touch-action:manipulation}
+@media(prefers-reduced-motion:reduce){.bubble,.toast{transition:none}}
+</style>
+</head>
+<body>
+<div id="app">
+<header class="top">
+<h1>Кабинет косметолога</h1>
+<span class="who" id="who">Приём не начат</span>
+<ol class="proto" id="proto"></ol>
+<div class="meta"><span class="clock" id="clock">0:00</span><button class="btn" id="snd" aria-pressed="true">Звук вкл.</button></div>
+</header>
+<main class="work">
+<section class="stage" id="stage">
+<canvas id="fx"></canvas>
+<div class="bubble" id="bubble"></div>
+<div class="zoom"><button id="rot" aria-pressed="false" title="Поворот головы: включите и тяните пальцем или мышью. Ещё можно тянуть двумя пальцами, правой кнопкой мыши или по фону мимо лица. Клавиша R."><svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 13a8.5 8.5 0 0114.8-5.7"/><path d="M19.8 3.5v4.4h-4.4"/><path d="M21.5 13a8.5 8.5 0 01-14.8 5.7"/><path d="M6.2 22.5v-4.4h4.4"/></svg>Повернуть</button><button id="zin" aria-label="Приблизить">+</button><button id="zout" aria-label="Отдалить">−</button><button id="zfit" class="sm" aria-label="Вернуть вид анфас">анфас</button></div>
+<p class="orbit">Правая кнопка мыши или два пальца крутят голову, колесо приближает, двойной клик наводит лупу на точку.</p>
+<div class="toast" id="toast" role="status"></div>
+<div class="load" id="load">Загружаем 3D-модель…</div>
+</section>
+<aside class="side">
+<div class="ccard"><h2 id="cname">Клиент</h2><p id="cnote"></p></div>
+<div class="meters">
+<div class="m"><label>Комфорт клиента <b id="vCom">100%</b></label><div class="bar"><i id="bCom"></i></div></div>
+<div class="m"><label>Распаренность <b id="vSoft">0%</b></label><div class="bar"><u style="left:70%;right:0"></u><i id="bSoft"></i></div></div>
+<div class="m"><label>Давление петли <b id="vP">0%</b></label><div class="bar"><i id="bP"></i><s class="th" id="mTh" hidden></s><s id="mMax"></s></div></div>
+<div class="m"><label>Извлечено <b id="vRem">0 из 0</b></label><div class="bar"><i id="bRem"></i></div></div>
+</div>
+<div class="tray" id="tray"></div>
+<div class="acts">
+<button class="btn" id="steam">Вапоризатор</button>
+<button class="btn" id="wash" disabled>Смыть маску</button>
+<button class="btn main wide" id="fin">Завершить приём</button>
+</div>
+<p class="hint" id="hint">Выберите клиента и пригласите на кушетку.</p>
+</aside>
+</main>
+</div>
+
+<div class="ov" id="intro"><div class="card">
+<h2>Кабинет косметолога</h2>
+<p class="lead">Механическая чистка лица по настоящему протоколу: очищение, распаривание, антисептик, экстракция, снова антисептик и успокаивающая маска. Голову можно вращать и рассматривать под лупой. У каждого клиента своя кожа, свой болевой порог и свои подвохи.</p>
+<div class="cls" id="cls"></div>
+<div class="opts">
+<div class="opt">Сложность<div class="seg" id="segDiff"><button data-v="1">Легко</button><button data-v="0">Как в жизни</button></div></div>
+<div class="opt">Вид<div class="seg" id="segReal"><button data-v="0">Деликатно</button><button data-v="1">Реалистично</button></div></div>
+<div class="opt"><label for="amt">Чёрных точек и комедонов: <b id="amtV"></b></label><input type="range" id="amt" min="0.2" max="2.5" step="0.1"></div>
+</div>
+<button class="btn main" id="go" disabled>Пригласить на кушетку</button>
+<p class="how">Петля Уно: зажмите на чёрной точке и держите, следя за шкалой давления, потом ведите к следующей. Вакуум: зажмите и ведите по распаренной коже, не задерживаясь на месте. Иглой Видаля коротко нажмите на белый бугорок. Ватный диск, антисептик, салфетка и маска наносятся проведением. Голову поворачивают кнопкой «Повернуть» слева, двумя пальцами, правой кнопкой мыши или перетаскиванием по фону мимо лица; колесо или щипок приближают, двойной клик наводит лупу. Клавиши 1–7 переключают инструменты, R включает поворот, S включает пар.</p>
+<p class="credit">3D-скан головы: Lee Perry-Smith, <a href="https://www.ir-ltd.net/">Infinite-Realities</a>, лицензия <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>. Комедоны, процедура и клиенты в игре вымышлены.</p>
+</div></div>
+
+<div class="ov" id="res" hidden><div class="card">
+<h2 id="rT">Приём окончен</h2>
+<div class="score"><strong id="rS">0</strong><span id="rG"></span></div>
+<p class="quote" id="rQ"></p>
+<div class="ba"><figure><img id="iB" alt="Кожа до процедуры"><figcaption>До</figcaption></figure><figure><img id="iA" alt="Кожа после процедуры"><figcaption>После</figcaption></figure></div>
+<ul class="stats" id="rStats"></ul>
+<h3>Что учесть в следующий раз</h3>
+<ul class="tips" id="rTips"></ul>
+<div class="row"><button class="btn main" id="again">Следующий клиент</button><button class="btn" id="retry">Повторить с этим клиентом</button><button class="btn" id="copy">Скопировать отчёт</button></div>
+</div></div>
+
+<script src="vendor/three.min.js"></script>
+<script src="vendor/GLTFLoader.js"></script>
+<script src="vendor/OrbitControls.js"></script>
+<script src="assets/head-model.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const stage=$('#stage'),fx=$('#fx'),fxx=fx.getContext('2d');
+const TAU=Math.PI*2,clamp=(v,a,b)=>v<a?a:v>b?b:v,hyp=Math.hypot;
+const rngF=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+function dot(g,x,y,r,stops){if(r<=0)return;const gr=g.createRadialGradient(x,y,0,x,y,r);for(const s of stops)gr.addColorStop(s[0],s[1]);g.fillStyle=gr;g.beginPath();g.arc(x,y,r,0,TAU);g.fill()}
+const cnv=(w,h=w)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+const mixc=(a,b,t)=>[(a[0]+(b[0]-a[0])*t)/255,(a[1]+(b[1]-a[1])*t)/255,(a[2]+(b[2]-a[2])*t)/255];
+
+const CLIENTS=[
+ {name:'Игорь',age:29,skin:'Комбинированная кожа',note:'Чёрные точки на носу, жирный блеск в Т-зоне. Первая чистка за год.',lvl:'Для начала',tint:[1,1,1],sw:'rgb(232,192,172)',red:.8,oil:.9,pain:1,steam:12,pmax:.84,hard:[.4,.8],big:1,hair:.12,cnt:{open:85,fil:36,closed:6,mil:2,pap:0,pus:0},seed:11},
+ {name:'Денис',age:17,skin:'Жирная кожа, акне',note:'Много закрытых комедонов и воспалённые элементы, которые трогать нельзя.',lvl:'Средне',tint:[1,.96,.93],sw:'rgb(222,178,150)',red:1.2,oil:1.3,pain:.9,steam:12,pmax:.84,hard:[.3,.7],big:.9,hair:.05,cnt:{open:75,fil:28,closed:16,mil:0,pap:5,pus:4},seed:23},
+ {name:'Олег',age:46,skin:'Сухая чувствительная кожа',note:'Купероз на крыльях носа: пар совсем недолго, давить мягко. Милиумы под глазами.',lvl:'Деликатный случай',tint:[1.02,.95,.95],sw:'rgb(238,200,188)',red:1.4,oil:.35,pain:1.6,steam:5,pmax:.7,hard:[.45,.8],big:.8,hair:.05,cnt:{open:30,fil:14,closed:8,mil:8,pap:0,pus:0},coup:1,seed:37},
+ {name:'Артём',age:38,skin:'Жирная пористая кожа',note:'Не чистился несколько лет. Пробки крупные и плотные, в некоторых волоски.',lvl:'Сложно',tint:[.94,.87,.8],sw:'rgb(200,155,124)',red:.9,oil:1.2,pain:.7,steam:14,pmax:.88,hard:[.6,1],big:1.35,hair:.3,cnt:{open:130,fil:34,closed:5,mil:0,pap:0,pus:0},seed:51}];
+const STEPS=['Очищение','Пар','Антисептик','Экстракция','Антисептик','Маска'];
+const IC={pad:'<circle cx="13" cy="13" r="9"/><circle cx="13" cy="13" r="5" stroke-dasharray="2 2.2"/>',
+ anti:'<path d="M10.5 3.5h5v4l2.5 3.5v11.5H8V11l2.5-3.5z"/><path d="M8 15.5h10"/>',
+ needle:'<path d="M4 22L16 10"/><path d="M16 10l5-5" stroke-width="3.2"/>',
+ loop:'<circle cx="7" cy="7" r="3.6"/><path d="M9.6 9.6L14 14"/><path d="M14 14l8 8" stroke-width="3.2"/>',
+ vac:'<path d="M9 3h8l-1.6 8h-4.8z"/><path d="M10.6 11v4.5h4.8V11"/><path d="M13 15.5c0 4 3 5 7 6.5" stroke-width="2.6"/>',
+ tissue:'<path d="M5 7h16v14H5z"/><path d="M9 7c0-3.5 8-3.5 8 0"/>',
+ mask:'<path d="M4 22l8-8"/><rect x="11" y="3" width="9" height="12" rx="4.5" transform="rotate(45 15.5 9)"/>',
+ hand:'<path d="M8 14V6.5a1.5 1.5 0 013 0V12M11 11V5a1.5 1.5 0 013 0v6M14 11V6a1.5 1.5 0 013 0v7M17 12.5a1.5 1.5 0 013 0v3a7 7 0 01-7 7h-1a6 6 0 01-5-3l-3-5a1.5 1.5 0 012.6-1.5L8 15.5"/>'};
+const TOOLS=[['pad','Ватный диск','Ватный диск с молочком: проведите по коже, чтобы снять себум и макияж.'],['anti','Антисептик','Хлоргексидин: протрите всё лицо до и после экстракции.'],['needle','Игла Видаля','Игла Видаля: коротко нажмите на белый бугорок или милиум, чтобы открыть устье.'],['loop','Петля Уно','Петля Уно: поставьте на комедон и держите. Давите до порога, а не до упора. Не отпуская, ведите к следующей точке.'],['vac','Вакуум','Вакуумный аппарат: зажмите и ведите насадкой по распаренной коже. Мягкие пробки вытянет сам, плотные доберите петлёй. На месте не задерживайтесь.'],['tissue','Салфетка','Салфетка: соберите всё выдавленное и капельки крови.'],['mask','Маска','Успокаивающая маска: нанесите на всё лицо, подождите и смойте.']];
+const BRMM={pad:11,anti:11,tissue:6,mask:13},VR=3.4;
+const gx=(m,f)=>S&&S.c.fem?f:m;
+const LINES={meh:['Ммм…','Щиплет немного','Терплю','Ой'],ouch:['Ай! Больно!','Аккуратнее, пожалуйста','Ой-ой-ой','Можно чуть нежнее?'],hot:['Жарко, может, хватит пара?','Мне уже горячо','Лицо горит'],pap:['Ай!!! Это же прыщ, не трогайте!'],idle:['А долго ещё?','Вы мне потом крем посоветуете?','Я чуть не уснул(а)','Как там, всё очень плохо?','У вас лёгкая рука']};
+
+/* UV layout of the scan, in 1024 px of its colour map */
+const EYES=[[465,300],[560,300]];
+const inEll=(x,y,cx,cy,rx,ry)=>((x-cx)/rx)**2+((y-cy)/ry)**2<1;
+const ZONES={tip:(x,y)=>inEll(x,y,512,392,40,26),nose:(x,y)=>(x>488&&x<536&&y>300&&y<415)||inEll(x,y,476,408,22,15)||inEll(x,y,548,408,22,15),
+ gla:(x,y)=>inEll(x,y,512,268,42,22),fore:(x,y)=>inEll(x,y,512,190,105,42),cheek:(x,y)=>inEll(x,y,420,400,46,58)||inEll(x,y,604,400,46,58),
+ chin:(x,y)=>inEll(x,y,512,545,48,26),upper:(x,y)=>inEll(x,y,440,336,28,11)||inEll(x,y,586,336,28,11)};
+const GS=32,GN=32,valid=new Uint8Array(GN*GN);let validN=0;
+function cov(a,t=0){let n=0;for(let i=0;i<a.length;i++)if(valid[i]&&a[i]>t)n++;return n/validN}
+
+let T3=null,renderer,scene,camera,controls,head,MM=.045,MMR=.03,HOME=null,geoA=null,COL,SPEC,NRM,detailTex,headMat;
+let finAt=0,easy=1,pendMove=null,prevTool='pad',orb=null,ci=0,real=1,amt=1,S=null,tool='pad',down=false,pressing=false,lock=false,target=null,hover=null,lastHit=null,pal=null,ready=false;
+const baseC=cnv(2048),redC=cnv(512),maskC=cnv(512),ovC=cnv(512),specMatte=cnv(512),oilC=cnv(512),specC=cnv(512);
+const redX=redC.getContext('2d'),maskX=maskC.getContext('2d'),oilX=oilC.getContext('2d');
+redX.setTransform(.25,0,0,.25,0,0);maskX.setTransform(.25,0,0,.25,0,0);oilX.setTransform(.5,0,0,.5,0,0);specMatte.getContext('2d').setTransform(.5,0,0,.5,0,0);
+let baseTex,ovTex,specTex,compDirty=true,specDirty=true,baseDirty=true,lastCompose=0,lastSpec=0;
+const setPal=()=>{pal=real?{tip:[38,27,19],body:[172,150,102],closed:[196,180,140],pus:[190,158,80],fil:[160,148,130],filTip:[105,92,84],head:['rgba(30,21,16,.96)','rgba(56,38,28,.85)'],blood:'rgba(160,16,22,.92)'}:{tip:[146,114,90],body:[214,204,182],closed:[220,212,194],pus:[216,206,180],fil:[200,192,180],filTip:[160,146,136],head:['rgba(112,80,60,.9)','rgba(140,102,78,.7)'],blood:'rgba(215,95,100,.75)'}};
+
+/* sprites for lesions on the skin, drawn once per look */
+const SPR={open:2.4,fil:1.6,closed:1.8,mil:1.7,pap:2.4,pus:2.4,done:2.7,broken:2.7,punct:1,pet:1,blood:1};
+const MAT={};
+function spriteCanvas(k){const c=cnv(128),g=c.getContext('2d'),x=64,y=64,r=64/SPR[k];
+ if(k==='open'){dot(g,x,y,r*2.3,[[0,'rgba(214,178,128,.3)'],[1,'rgba(214,178,128,0)']]);dot(g,x-r*.4,y-r*.4,r*1.6,[[.45,'rgba(255,238,225,.22)'],[1,'rgba(255,238,225,0)']]);dot(g,x+r*.35,y+r*.4,r*1.6,[[.45,'rgba(90,40,30,.2)'],[1,'rgba(90,40,30,0)']]);dot(g,x,y,r,[[0,pal.head[0]],[.55,pal.head[1]],[1,'rgba(110,75,55,0)']]);g.fillStyle='rgba(255,255,255,.4)';g.beginPath();g.arc(x-r*.3,y-r*.32,r*.17,0,TAU);g.fill()}
+ else if(k==='fil')dot(g,x,y,r*1.5,[[0,'rgba(92,76,66,.6)'],[1,'rgba(92,76,66,0)']]);
+ else if(k==='closed'){dot(g,x,y,r*1.7,[[0,'rgba(252,238,205,.45)'],[.6,'rgba(246,226,196,.18)'],[1,'rgba(246,226,196,0)']]);dot(g,x-r*.4,y-r*.45,r*1.1,[[0,'rgba(255,250,242,.42)'],[1,'rgba(255,250,242,0)']]);dot(g,x+r*.45,y+r*.55,r*1.2,[[.3,'rgba(100,50,40,.18)'],[1,'rgba(100,50,40,0)']])}
+ else if(k==='mil'){dot(g,x+r*.3,y+r*.4,r*1.6,[[.4,'rgba(100,60,50,.16)'],[1,'rgba(100,60,50,0)']]);dot(g,x,y,r*1.4,[[0,'rgba(255,253,248,.97)'],[.5,'rgba(250,242,230,.85)'],[1,'rgba(240,222,208,0)']]);g.fillStyle='rgba(255,255,255,.9)';g.beginPath();g.arc(x-r*.35,y-r*.35,r*.3,0,TAU);g.fill()}
+ else if(k==='pap'||k==='pus'){dot(g,x,y,r*2.3,[[0,'rgba(196,40,44,.62)'],[.45,'rgba(206,62,56,.36)'],[1,'rgba(208,70,60,0)']]);dot(g,x-r*.45,y-r*.5,r*1.1,[[0,'rgba(255,228,218,.4)'],[1,'rgba(255,225,215,0)']]);dot(g,x+r*.5,y+r*.6,r*1.4,[[.3,'rgba(110,25,28,.22)'],[1,'rgba(110,30,30,0)']]);
+  if(k==='pus')dot(g,x,y,r*.55,[[0,real?'rgba(250,238,180,.97)':'rgba(255,252,240,.97)'],[.7,real?'rgba(232,210,140,.8)':'rgba(246,238,220,.8)'],[1,'rgba(230,200,140,0)']])}
+ else if(k==='done'||k==='broken'){dot(g,x,y,r*2.6,[[0,'rgba(222,70,64,.22)'],[.5,'rgba(222,70,64,.1)'],[1,'rgba(222,70,64,0)']]);dot(g,x,y,r*.85,[[0,k==='broken'?pal.head[0]:'rgba(105,32,28,.7)'],[1,'rgba(105,32,28,0)']])}
+ else if(k==='punct'||k==='blood')dot(g,x,y,64,[[0,pal.blood],[.55,pal.blood],[1,'rgba(165,18,24,0)']]);
+ else if(k==='pet')dot(g,x,y,64,[[0,'rgba(120,20,45,.6)'],[.6,'rgba(140,30,55,.32)'],[1,'rgba(140,30,55,0)']]);
+ return c}
+function buildSprites(){for(const k in SPR){const t=new T3.CanvasTexture(spriteCanvas(k));t.encoding=T3.sRGBEncoding;
+ if(MAT[k]){MAT[k].map.dispose();MAT[k].map=t;MAT[k].needsUpdate=true}else MAT[k]=new T3.MeshPhongMaterial({map:t,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4,shininess:25,specular:0x161616})}}
+
+/* skin detail: tiling micro-normal map with pores, added in the head shader */
+function makeDetail(){const N=512,h=new Float32Array(N*N),R=rngF(77);
+ for(let k=0;k<2600;k++){const cx=R()*N,cy=R()*N,r=1.2+R()*1.6,d=.6+R()*.8,R2=Math.ceil(r*2.5);for(let dy=-R2;dy<=R2;dy++)for(let dx=-R2;dx<=R2;dx++){const g=Math.exp(-(dx*dx+dy*dy)/(r*r));if(g<.03)continue;const xx=((Math.floor(cx)+dx)%N+N)%N,yy=((Math.floor(cy)+dy)%N+N)%N;h[yy*N+xx]-=d*g}}
+ for(let i=0;i<N*N;i++)h[i]+=(R()-.5)*.25;
+ const c=cnv(N),g=c.getContext('2d'),im=g.createImageData(N,N);
+ for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x,dx=h[y*N+(x+1)%N]-h[y*N+(x+N-1)%N],dy=h[((y+1)%N)*N+x]-h[((y+N-1)%N)*N+x];let nx=-dx*.9,ny=-dy*.9;const l=Math.sqrt(nx*nx+ny*ny+1);const k=i*4;im.data[k]=(nx/l*.5+.5)*255;im.data[k+1]=(ny/l*.5+.5)*255;im.data[k+2]=(1/l*.5+.5)*255;im.data[k+3]=255}
+ g.putImageData(im,0,0);const t=new T3.CanvasTexture(c);t.wrapS=t.wrapT=T3.RepeatWrapping;return t}
+
+/* geometry helpers */
+function uvTo3D(px,py){const u=px/1024,v=1-py/1024,{pos,uv,idx}=geoA;if(u<0||u>=1||v<0||v>=1)return null;let best=null,bd=-1;
+ const list=geoA.cells?geoA.cells[Math.floor(v*geoA.B)*geoA.B+Math.floor(u*geoA.B)]:null,n=list?list.length:idx.length/3;
+ for(let q=0;q<n;q++){const t=list?list[q]:q*3,a=idx[t],b=idx[t+1],c=idx[t+2],ax=uv[a*2],ay=uv[a*2+1],bx=uv[b*2],by=uv[b*2+1],cx=uv[c*2],cy=uv[c*2+1];
+  if(u<Math.min(ax,bx,cx)||u>Math.max(ax,bx,cx)||v<Math.min(ay,by,cy)||v>Math.max(ay,by,cy))continue;
+  const d=(by-cy)*(ax-cx)+(cx-bx)*(ay-cy);if(!d)continue;const w1=((by-cy)*(u-cx)+(cx-bx)*(v-cy))/d,w2=((cy-ay)*(u-cx)+(ax-cx)*(v-cy))/d,w3=1-w1-w2;if(w1<0||w2<0||w3<0)continue;
+  const P=i=>new T3.Vector3(pos[i*3],pos[i*3+1],pos[i*3+2]),A=P(a),B=P(b),C=P(c),p=A.clone().multiplyScalar(w1).addScaledVector(B,w2).addScaledVector(C,w3);
+  const dd=geoA.ctr?p.distanceToSquared(geoA.ctr):0;if(dd>bd){bd=dd;best={p,n:faceN(a,b,c,A,B,C),tpm:triTpm(a,b,c,A,B,C)}}}return best}
+function faceN(a,b,c,A,B,C){const n=B.clone().sub(A).cross(C.clone().sub(A)).normalize(),nr=geoA.nor,vn=new T3.Vector3(nr[a*3]+nr[b*3]+nr[c*3],nr[a*3+1]+nr[b*3+1]+nr[c*3+1],nr[a*3+2]+nr[b*3+2]+nr[c*3+2]);if(n.dot(vn)<0)n.negate();return n}
+function triTpm(a,b,c,A,B,C){const uv=geoA.uv,a3=B.clone().sub(A).cross(C.clone().sub(A)).length()/2,au=Math.abs((uv[b*2]-uv[a*2])*(uv[c*2+1]-uv[a*2+1])-(uv[c*2]-uv[a*2])*(uv[b*2+1]-uv[a*2+1]))/2*2048*2048;return a3>0?Math.sqrt(au/a3)*MM:20}
+const tangents=n=>{const a=Math.abs(n.y)<.9?new T3.Vector3(0,1,0):new T3.Vector3(1,0,0),t1=a.cross(n).normalize(),t2=n.clone().cross(t1);return[t1,t2]};
+
+/* two heads: the male scan and a generated female head. Zones are written in the male scan's UV px and mapped onto each head */
+const sstep=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
+const MODELS={};let MD=null;
+const pwl=(k,y)=>{let i=1;while(i<k.length-1&&y>k[i][0])i++;const a=k[i-1],b=k[i];return a[1]+(y-a[0])*(b[1]-a[1])/(b[0]-a[0])};
+const fwd=(x,y)=>MD&&MD.map?[MD.map.cx+(x-512)*MD.map.sx,pwl(MD.map.ky,y)]:[x,y];
+const inv=(x,y)=>MD&&MD.map?[512+(x-MD.map.cx)/MD.map.sx,pwl(MD.map.kyi,y)]:[x,y];
+const eyesM=()=>EYES.map(e=>fwd(e[0],e[1]));
+function buildValid(){valid.fill(0);validN=0;for(let gy=0;gy<GN;gy++)for(let gx=0;gx<GN;gx++){const[x,y]=inv((gx+.5)*GS,(gy+.5)*GS);if(inEll(x,y,512,385,170,215)&&!EYES.some(e=>hyp(x-e[0],y-e[1])<38)){valid[gy*GN+gx]=1;validN++}}}
+function geoOf(mesh){const g=mesh.geometry,G={pos:g.attributes.position.array,uv:g.attributes.uv.array,nor:g.attributes.normal.array,idx:g.index.array,B:64};
+ g.computeBoundingBox();G.ctr=g.boundingBox.getCenter(new T3.Vector3());const cells=G.cells=Array.from({length:G.B*G.B},()=>[]),uv=G.uv,idx=G.idx,B=G.B;
+ for(let t=0;t<idx.length;t+=3){let u0=1e9,u1=-1e9,v0=1e9,v1=-1e9;for(let k=0;k<3;k++){const i=idx[t+k];u0=Math.min(u0,uv[i*2]);u1=Math.max(u1,uv[i*2]);v0=Math.min(v0,uv[i*2+1]);v1=Math.max(v1,uv[i*2+1])}
+  if(u0>1||u1<0||v0>1||v1<0)continue;const a0=clamp(Math.floor(u0*B),0,B-1),a1=clamp(Math.floor(u1*B),0,B-1),b0=clamp(Math.floor(v0*B),0,B-1),b1=clamp(Math.floor(v1*B),0,B-1);
+  for(let y=b0;y<=b1;y++)for(let x=a0;x<=a1;x++)cells[y*B+x].push(t)}
+ return G}
+function useModel(k){const M=MODELS[k];if(!M||MD===M)return;for(const q in MODELS){MODELS[q].mesh.visible=q===k;if(MODELS[q].pads)MODELS[q].pads.visible=q===k}
+ MD=M;head=M.mesh;geoA=M.G;headMat.normalMap=M.nrm;buildValid()}
+function womanMesh(){const W=window.WOMAN_MODEL;if(!W)return null;const dec=(b,T)=>{const s=atob(b),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return new T(u.buffer)};
+ const pos=dec(W.pos,Float32Array),uv=dec(W.uv,Float32Array),idx=dec(W.idx,W.i32?Uint32Array:Uint16Array),lm=W.lm,V=a=>new T3.Vector3(...a);
+ const e1=uvTo3D(EYES[0][0],EYES[0][1]),e2=uvTo3D(EYES[1][0],EYES[1][1]),tp=uvTo3D(512,392);if(!e1||!e2||!tp)return null;
+ const s=e1.p.distanceTo(e2.p)/V(lm.eyeL.p).distanceTo(V(lm.eyeR.p)),t=tp.p.clone().sub(V(lm.tip.p).multiplyScalar(s));
+ for(let i=0;i<pos.length;i+=3){pos[i]=pos[i]*s+t.x;pos[i+1]=pos[i+1]*s+t.y;pos[i+2]=pos[i+2]*s+t.z}
+ const g=new T3.BufferGeometry();g.setAttribute('position',new T3.BufferAttribute(pos,3));g.setAttribute('uv',new T3.BufferAttribute(uv,2));g.setIndex(new T3.BufferAttribute(idx,1));g.computeVertexNormals();
+ const m=new T3.Mesh(g,headMat);m.visible=false;scene.add(m);m.updateMatrixWorld(true);
+ const ey=(lm.eyeL.uv[1]+lm.eyeR.uv[1])/2,ky=[[268,lm.brow.uv[1]],[300,ey],[392,lm.tip.uv[1]],[478,lm.lip.uv[1]],[600,lm.chin.uv[1]]];
+ return{mesh:m,map:{cx:(lm.eyeL.uv[0]+lm.eyeR.uv[0])/2,sx:(lm.eyeR.uv[0]-lm.eyeL.uv[0])/95,ky,kyi:ky.map(([a,b])=>[b,a])}}}
+
+/* textures that the procedure paints on */
+function paintBase(c){const g=baseC.getContext('2d');g.drawImage(MD.col,0,0,2048,2048);
+ if(MD.map)for(const e of eyesM()){const q=g.getImageData(e[0]*2,e[1]*2+110,1,1).data,cc=`${q[0]},${q[1]},${q[2]}`;g.save();g.translate(e[0]*2,e[1]*2+4);g.scale(1,.62);dot(g,0,0,84,[[0,`rgba(${cc},1)`],[.72,`rgba(${cc},.96)`],[1,`rgba(${cc},0)`]]);g.restore();g.strokeStyle='rgba(70,45,40,.55)';g.lineWidth=3;g.beginPath();g.ellipse(e[0]*2,e[1]*2+6,52,14,0,.15,Math.PI-.15);g.stroke()}
+ if(!MD.map)for(const e of EYES)dot(g,e[0]*2,e[1]*2,9,[[0,'rgba(214,170,160,1)'],[.7,'rgba(214,170,160,.9)'],[1,'rgba(214,170,160,0)']]);
+ if(c.coup){const R=rngF(5);g.lineCap='round';for(let k=0;k<40;k++){const sd=k%2?1:-1;let x=1024+sd*(60+R()*110),y=790+R()*120,a=R()*TAU;g.strokeStyle=`rgba(180,30,42,${.2+R()*.25})`;g.lineWidth=.8+R()*1.2;g.beginPath();g.moveTo(x,y);for(let s=0;s<14;s++){a+=(R()-.5)*1.1;x+=Math.cos(a)*4;y+=Math.sin(a)*4;g.lineTo(x,y)}g.stroke()}}
+ const sg=specMatte.getContext('2d');sg.globalCompositeOperation='source-over';if(MD.spec)sg.drawImage(MD.spec,0,0,1024,1024);else{sg.fillStyle='rgb(120,120,120)';sg.fillRect(0,0,1024,1024)}sg.fillStyle='rgba(0,0,0,.55)';sg.fillRect(0,0,1024,1024);
+ oilX.clearRect(0,0,1024,1024);if(MD.spec)oilX.drawImage(MD.spec,0,0,1024,1024);else{oilX.fillStyle='rgb(80,80,80)';oilX.fillRect(0,0,1024,1024)}oilX.globalCompositeOperation='lighter';
+ const tz=[[512,360,60,110],[512,200,120,60],[512,540,60,40]];for(const z0 of tz){const z=[...fwd(z0[0],z0[1]),z0[2],z0[3]];oilX.save();oilX.translate(z[0],z[1]);oilX.scale(1,z[3]/z[2]);dot(oilX,0,0,z[2],[[0,`rgba(255,255,255,${.55*c.oil})`],[1,'rgba(255,255,255,0)']]);oilX.restore()}
+ oilX.fillStyle=`rgba(255,255,255,${.12*c.oil})`;oilX.fillRect(0,0,1024,1024);oilX.globalCompositeOperation='source-over';
+ for(const x of[redX,maskX])x.clearRect(0,0,2048,2048);compDirty=specDirty=baseDirty=true}
+function compose(force){const now=performance.now();
+ if(baseDirty){baseTex.needsUpdate=true;baseDirty=false}
+ if(compDirty&&(force||now-lastCompose>90)){const g=ovC.getContext('2d');g.clearRect(0,0,512,512);g.globalAlpha=S?S.redK:1;g.drawImage(redC,0,0);g.globalAlpha=.82;g.drawImage(maskC,0,0);g.globalAlpha=1;ovTex.needsUpdate=true;compDirty=false;lastCompose=now}
+ if(specDirty&&(force||now-lastSpec>120)){const g=specC.getContext('2d');g.drawImage(specMatte,0,0);g.drawImage(oilC,0,0);specTex.needsUpdate=true;specDirty=false;lastSpec=now}}
+const addRed=(L,rmm,a)=>{const r=rmm*L.tpm;dot(redX,L.ux*2,L.uy*2,r,[[0,`rgba(220,55,55,${clamp(a,0,1)})`],[1,'rgba(220,55,55,0)']]);compDirty=true};
+
+/* lesions */
+const decalGeo=()=>decalGeo.g||(decalGeo.g=new T3.PlaneGeometry(1,1));
+function decal(k,p,n,size,rot,parent){const m=new T3.Mesh(decalGeo(),MAT[k]);m.position.copy(p).addScaledVector(n,.0015+size*.06);m.lookAt(p.clone().add(n));m.rotateZ(rot);m.scale.setScalar(size);m.renderOrder=2;(parent||scene).add(m);return m}
+function setDecal(L,k){L.dec.material=MAT[k];L.dec.scale.setScalar(2*L.r*SPR[k]*MM)}
+let lesRoot=null,plugRoot=null;
+function genLesions(c,R){const out=[],lerp=(a,b)=>a+(b-a)*R(),n=c.cnt;
+ const place=(z,r)=>{for(let k=0;k<700;k++){const x=300+R()*424,y=120+R()*480;if(!ZONES[z](x,y)||EYES.some(e=>hyp(x-e[0],y-e[1])<34))continue;const[mx,my]=fwd(x,y),h=uvTo3D(mx,my);if(!h)continue;if(out.some(o=>o.p.distanceTo(h.p)<(o.r+r+.25)*MM))continue;return Object.assign(h,{ux:mx,uy:my})}return null};
+ const add=(type,z,cnt,f)=>{cnt=Math.round(cnt*amt);for(let k=0;k<cnt;k++){const L=f(),h=place(z,L.r);if(!h)continue;const[t1,t2]=tangents(h.n);const a=R()*TAU;
+  Object.assign(L,h,{type,id:out.length,ext:0,tr:0,k:(R()-.5)*1.4,t1:t1.clone().multiplyScalar(Math.cos(a)).addScaledVector(t2,Math.sin(a)),t2:null,rot:R()*TAU});L.t2=L.n.clone().cross(L.t1);out.push(L)}};
+ const op=()=>({r:(.22+R()*.3)*c.big,len:(1.4+R()*2.2)*c.big,hard:lerp(c.hard[0],c.hard[1]),hair:R()<c.hair});
+ const cl=()=>({r:.4+R()*.35,len:1+R()*1,hard:lerp(.45,.75)});
+ add('open','tip',n.open*.3,op);add('open','nose',n.open*.25,op);add('open','gla',n.open*.07,op);add('open','cheek',n.open*.18,op);add('open','chin',n.open*.13,op);add('open','fore',n.open*.07,op);
+ add('fil','nose',n.fil,()=>({r:.09+R()*.07,len:.5+R()*.5,hard:.15+R()*.15}));
+ add('closed','cheek',n.closed*.4,cl);add('closed','fore',n.closed*.35,cl);add('closed','chin',n.closed*.25,cl);
+ add('mil','upper',n.mil,()=>({r:.25+R()*.2,len:.5,hard:lerp(.5,.65)}));
+ add('pap','cheek',n.pap*.7,()=>({r:.9+R()*.5,len:0,hard:1}));add('pap','chin',n.pap*.3,()=>({r:.9+R()*.5,len:0,hard:1}));
+ add('pus','cheek',n.pus*.6,()=>({r:.8+R()*.3,len:.8+R()*.7,hard:lerp(.2,.35)}));add('pus','fore',n.pus*.4,()=>({r:.8+R()*.3,len:.8+R()*.7,hard:lerp(.2,.35)}));
+ return out}
+const needsNeedle=L=>(L.type==='closed'||L.type==='mil'||L.type==='pus')&&!L.punct;
+const plugMat=()=>plugMat.m||(plugMat.m=new T3.MeshPhongMaterial({vertexColors:true,shininess:22,specular:0x262218}));
+const hairMat=()=>hairMat.m||(hairMat.m=new T3.LineBasicMaterial({color:0x1c120c}));
+function disposeGroup(g){if(!g)return;g.parent&&g.parent.remove(g);g.traverse(o=>{if(o.geometry&&o.geometry!==decalGeo.g)o.geometry.dispose();if(o.material&&o.material.userData.own)o.material.dispose()})}
+function buildPlug(L,ext){disposeGroup(L.mesh);L.mesh=null;const t=L.type,grp=new T3.Group();
+ if(t==='mil'){const r=L.r*.95*MM,s=new T3.Mesh(new T3.SphereGeometry(r,14,10),new T3.MeshPhongMaterial({color:0xfbf6ee,shininess:90,specular:0x666666}));s.material.userData.own=1;s.position.copy(L.p).addScaledVector(L.n,r*.4+Math.min(1,ext)*L.r*1.2*MM).addScaledVector(L.t1,Math.min(1,ext)*L.r*MM);grp.add(s);plugRoot.add(grp);L.mesh=grp;return}
+ const len=L.len*ext*MM;if(len<.05*MM)return;
+ const rad=(t==='fil'?Math.max(.06,L.r*.6):t==='pus'?L.r*.42:t==='closed'?L.r*.5:L.r*.72)*MM,e0=Math.min(L.r*1.1*MM,len),N=Math.max(4,Math.ceil(len/(.12*MM))),ds=len/N,pts=[];
+ const hz=new T3.Vector3();let ang=0;
+ for(let i=0;i<=N;i++){const s=i*ds;let q;if(s<=e0)q=L.p.clone().addScaledVector(L.n,s);else{const d=s-e0;ang+=L.k*ds/MM*.5;hz.addScaledVector(L.t1.clone().multiplyScalar(Math.cos(ang)).addScaledVector(L.t2,Math.sin(ang)),ds);q=L.p.clone().addScaledVector(L.n,rad+(e0-rad)*Math.exp(-d/(e0*.8))).add(hz)}pts.push(q)}
+ const curve=new T3.CatmullRomCurve3(pts),TS=N*2,RS=8,geo=new T3.TubeGeometry(curve,TS,rad,RS,false),pa=geo.attributes.position,col=new Float32Array(pa.count*3);
+ const body=t==='closed'?pal.closed:t==='pus'?pal.pus:t==='fil'?pal.fil:pal.body,tipc=t==='fil'?pal.filTip:t==='open'?pal.tip:body.map(v=>v*.9),tot=L.len*ext;
+ let endScale=1,endCol=null;
+ for(let i=0;i<=TS;i++){const f=i/TS,s=tot*f,de=tot-s,c=curve.getPointAt(f),tap=1-.25*s/L.len;let k=t==='open'?1-(de-L.r*.8)/(L.r*2.2):t==='fil'?1-de/.14:1-de/(L.r*.8);k=clamp(k,0,1);k=k*k*(3-2*k);const cc=mixc(body,tipc,k),sh=.93+.07*Math.sin(s*9+L.id);
+  for(let j=0;j<=RS;j++){const vi=i*(RS+1)+j,lm=tap*(.95+.04*Math.sin(i*.33+L.id)+.035*Math.sin(j*2.1+i*.21+L.id*3));pa.setXYZ(vi,c.x+(pa.getX(vi)-c.x)*lm,c.y+(pa.getY(vi)-c.y)*lm,c.z+(pa.getZ(vi)-c.z)*lm);col[vi*3]=cc[0]*sh;col[vi*3+1]=cc[1]*sh;col[vi*3+2]=cc[2]*sh}
+  if(i===TS){endScale=tap;endCol=cc}}
+ geo.setAttribute('color',new T3.BufferAttribute(col,3));geo.computeVertexNormals();grp.add(new T3.Mesh(geo,plugMat()));
+ const capM=new T3.MeshPhongMaterial({color:new T3.Color(endCol[0],endCol[1],endCol[2]),shininess:55,specular:0x3a3a3a});capM.userData.own=1;
+ const cap=new T3.Mesh(new T3.SphereGeometry(rad*endScale,10,8),capM);cap.position.copy(pts[pts.length-1]);grp.add(cap);
+ if(L.hair){const e=pts[pts.length-1],d=pts[pts.length-1].clone().sub(pts[pts.length-2]).normalize(),hp=[e.clone()];let q=e.clone();for(let k=1;k<12;k++){d.addScaledVector(L.t2,.05).normalize();q=q.clone().addScaledVector(d,.3*MM);hp.push(q)}grp.add(new T3.Line(new T3.BufferGeometry().setFromPoints(hp),hairMat()))}
+ plugRoot.add(grp);L.mesh=grp}
+
+/* scene */
+let pads=null,tools={};
+function makePads(){const c=cnv(256),g=c.getContext('2d'),R=rngF(9);const gr=g.createRadialGradient(128,128,10,128,128,128);gr.addColorStop(0,'#ffffff');gr.addColorStop(.85,'#f4f1ec');gr.addColorStop(1,'#e2dbd3');g.fillStyle=gr;g.fillRect(0,0,256,256);
+ for(let y=8;y<256;y+=12)for(let x=8;x<256;x+=12)dot(g,x,y,3,[[0,'rgba(170,160,150,.22)'],[1,'rgba(170,160,150,0)']]);
+ g.lineWidth=1;for(let k=0;k<900;k++){const x=R()*256,y=R()*256,a=R()*TAU,l=3+R()*9;g.strokeStyle=R()<.5?'rgba(190,182,175,.35)':'rgba(255,255,255,.5)';g.beginPath();g.moveTo(x,y);g.lineTo(x+Math.cos(a)*l,y+Math.sin(a)*l);g.stroke()}
+ const tex=new T3.CanvasTexture(c);tex.encoding=T3.sRGBEncoding;const mat=new T3.MeshLambertMaterial({map:tex}),side=new T3.MeshLambertMaterial({color:0xe9e3dc});
+ const grp=new T3.Group();for(const e of eyesM()){const h=uvTo3D(e[0],e[1]);if(!h)continue;const fm=MD&&MD.map,pr=fm?17.5:19,geo=new T3.CylinderGeometry(pr*MMR,(pr+.5)*MMR,1.6*MMR,48,1),m=new T3.Mesh(geo,[side,mat,mat]);m.rotation.x=Math.PI/2;const o=new T3.Object3D(),nn=new T3.Vector3(h.n.x*.35,h.n.y*.35+(fm?0:.12),1).normalize();o.position.copy(h.p).addScaledVector(nn,(fm?9:13)*MMR);o.lookAt(o.position.clone().add(nn));o.add(m);grp.add(o)}
+ scene.add(grp);return grp}
+function cylBetween(a,b,r1,r2,mat){const d=b.clone().sub(a),m=new T3.Mesh(new T3.CylinderGeometry(r2,r1,d.length(),16),mat);m.position.copy(a).add(b).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new T3.Vector3(0,1,0),d.normalize());return m}
+function makeTools(){const steel=new T3.MeshPhongMaterial({color:0xb4bcc3,specular:0xffffff,shininess:110});
+ const loop=new T3.Group(),ring=new T3.Mesh(new T3.TorusGeometry(1,.09,10,40),steel);loop.add(ring);loop.userData.ring=ring;
+ const h1=new T3.Vector3(1,0,0),h2=new T3.Vector3(3,0,3.5),h3=new T3.Vector3(28,0,62);loop.userData.h=[h1,h2,h3];
+ const neck=new T3.Group();neck.add(cylBetween(h1.clone().multiplyScalar(MM),h2.clone().multiplyScalar(MM),.12*MM,.12*MM,steel),cylBetween(h2.clone().multiplyScalar(MM),h3.clone().multiplyScalar(MM),.9*MM,1.4*MM,steel));loop.add(neck);loop.userData.neck=neck;
+ const bl=cnv(128);dot(bl.getContext('2d'),64,64,64,[[0,'rgba(255,248,242,.85)'],[.42,'rgba(255,240,232,.5)'],[.7,'rgba(205,70,70,.45)'],[1,'rgba(205,70,70,0)']]);const blMat=new T3.MeshBasicMaterial({map:new T3.CanvasTexture(bl),transparent:true,depthWrite:false,opacity:0,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-6});
+ const blanch=new T3.Mesh(new T3.CircleGeometry(1,32),blMat);blanch.renderOrder=3;scene.add(blanch);
+ const needle=new T3.Group(),dir=new T3.Vector3(.45,0,1).normalize();needle.add(cylBetween(new T3.Vector3(),dir.clone().multiplyScalar(14*MM),.01*MM,.16*MM,steel),cylBetween(dir.clone().multiplyScalar(14*MM),dir.clone().multiplyScalar(80*MM),1.1*MM,1.3*MM,steel));
+ const ringM=new T3.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.85,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-6}),discM=new T3.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.28,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-6});
+ const brush=new T3.Group();brush.add(new T3.Mesh(new T3.RingGeometry(.94,1,48),ringM),new T3.Mesh(new T3.CircleGeometry(1,48),discM));brush.userData={ringM,discM};
+ const glass=new T3.MeshPhongMaterial({color:0xdde8ef,specular:0xffffff,shininess:140,transparent:true,opacity:.16,side:T3.DoubleSide,depthWrite:false}),hose=new T3.MeshPhongMaterial({color:0x9aa6ad,specular:0x444444,shininess:40});
+ const vac=new T3.Group(),tube=new T3.Mesh(new T3.CylinderGeometry(VR*.8*MM,VR*MM,4*MM,40,1,true),glass);tube.rotation.x=Math.PI/2;tube.position.z=2*MM;vac.add(tube);
+ vac.add(new T3.Mesh(new T3.TorusGeometry(VR*MM,.16*MM,10,48),new T3.MeshPhongMaterial({color:0xe9f1f5,specular:0xffffff,shininess:120,transparent:true,opacity:.6})));
+ vac.add(cylBetween(new T3.Vector3(0,0,4*MM),new T3.Vector3(9*MM,0,7*MM),VR*.8*MM,1.1*MM,glass),cylBetween(new T3.Vector3(9*MM,0,7*MM),new T3.Vector3(60*MM,0,22*MM),1.1*MM,1.3*MM,hose));
+ for(const o of[loop,needle,brush,vac]){o.visible=false;scene.add(o)}
+ return{loop,needle,brush,blanch,vac}}
+function orient(o,p,n,lift){o.position.copy(p).addScaledVector(n,lift||0);const right=new T3.Vector3(1,0,0).applyQuaternion(camera.quaternion),up=new T3.Vector3(0,1,0).applyQuaternion(camera.quaternion);const x=right.sub(up).addScaledVector(n,-0).projectOnPlane(n).normalize();if(x.lengthSq()<.1)x.set(1,0,0).projectOnPlane(n).normalize();const y=n.clone().cross(x);o.quaternion.setFromRotationMatrix(new T3.Matrix4().makeBasis(x,y,n))}
+
+/* camera */
+const wpp=d=>2*d*Math.tan(camera.fov*Math.PI/360)/stage.clientHeight;
+function home(){camera.position.copy(HOME.pos);controls.target.copy(HOME.tgt);focusTo=null;controls.update()}
+let focusTo=null;
+function zoomAt(cx,cy,f){const h=hitAt(cx,cy),p=h?h.p:controls.target.clone(),np=camera.position.clone().lerp(p,1-f),nt=controls.target.clone().lerp(p,1-f);
+ if(f<1&&np.distanceTo(p)<22*MMR)return;if(f>1){if(np.distanceTo(HOME.tgt)>22)return;nt.lerp(HOME.tgt,.12)}
+ camera.position.copy(np);controls.target.copy(nt);focusTo=null;controls.update()}
+function orbitBy(dx,dy){const o=camera.position.clone().sub(controls.target),sp=new T3.Spherical().setFromVector3(o);const k=2.5/Math.max(300,stage.clientHeight);sp.theta=clamp(sp.theta-dx*k,controls.minAzimuthAngle,controls.maxAzimuthAngle);sp.phi=clamp(sp.phi-dy*k,controls.minPolarAngle,controls.maxPolarAngle);camera.position.copy(controls.target).add(new T3.Vector3().setFromSpherical(sp));controls.update()}
+const ctr=()=>{const r=renderer.domElement.getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]};
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;const d=Math.min(1.5,devicePixelRatio||1);fx.width=w*d;fx.height=h*d;if(renderer){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}}
+const ray=()=>ray.r||(ray.r=new T3.Raycaster());
+function hitAt(cx,cy){const r=renderer.domElement.getBoundingClientRect(),v=new T3.Vector2((cx-r.left)/r.width*2-1,-(cy-r.top)/r.height*2+1);ray().setFromCamera(v,camera);const h=ray().intersectObject(head,false)[0];if(!h)return null;
+ const{a,b,c}=h.face,P=i=>new T3.Vector3(geoA.pos[i*3],geoA.pos[i*3+1],geoA.pos[i*3+2]),A=P(a),B=P(b),C=P(c),n=faceN(a,b,c,A,B,C);
+ return{p:h.point.clone(),n,ux:h.uv.x*1024,uy:(1-h.uv.y)*1024,tpm:triTpm(a,b,c,A,B,C),d:h.distance}}
+
+/* sound */
+let ac=null,muted=false,hissN=null,vhumN=null;
+function ensureAudio(){try{if(!ac)ac=new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume().catch(()=>{})}catch(e){ac=null}}
+function pop(f=1){if(!ac||muted)return;const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.setValueAtTime(420*f,t);o.frequency.exponentialRampToValueAtTime(90*f,t+.09);g.gain.setValueAtTime(.22,t);g.gain.exponentialRampToValueAtTime(.001,t+.12);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.13)}
+function tick(){if(!ac||muted)return;const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.value=2400;g.gain.setValueAtTime(.06,t);g.gain.exponentialRampToValueAtTime(.001,t+.04);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.05)}
+function vhum(on){if(vhumN&&(!on||muted)){try{vhumN.stop()}catch(e){}vhumN=null}
+ if(on&&!vhumN&&ac&&!muted){const b=ac.createBuffer(1,ac.sampleRate,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;const s=ac.createBufferSource();s.buffer=b;s.loop=true;const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=700;const g=ac.createGain();g.gain.value=.05;s.connect(f).connect(g).connect(ac.destination);s.start();vhumN=s}}
+function hiss(on){if(hissN&&(!on||muted)){try{hissN.stop()}catch(e){}hissN=null}
+ if(on&&!hissN&&ac&&!muted){const b=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;const s=ac.createBufferSource();s.buffer=b;s.loop=true;const f=ac.createBiquadFilter();f.type='bandpass';f.frequency.value=3200;f.Q.value=.6;const g=ac.createGain();g.gain.value=.03;s.connect(f).connect(g).connect(ac.destination);s.start();hissN=s}}
+
+/* messages */
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('show'),4200)}
+function hintOnce(k,m){if(!S.hints[k]){S.hints[k]=1;toast(m)}}
+function say(txt){const b=$('#bubble'),n=document.createElement('b');n.textContent=S.c.name;b.replaceChildren(n,txt);b.classList.add('show');clearTimeout(say.t);say.t=setTimeout(()=>b.classList.remove('show'),3200)}
+function talk(kind){if(kind!=='pap'&&S.elapsed-S.lastTalk<4)return;S.lastTalk=S.elapsed;const l=LINES[kind];say(l[Math.floor(Math.random()*l.length)].replace('уснул(а)',gx('уснул','уснула')))}
+function pain(x){x*=S.c.pain*(easy?.5:1);S.comfort-=x;S.painAcc+=x;if(S.painAcc>7){S.painAcc=0;talk(x>.6?'ouch':'meh')}
+ if(S.comfort<35)hintOnce('low',gx('Клиенту','Клиентке')+' больно. Отпустите инструмент на пару секунд, комфорт восстановится.')}
+
+/* session */
+let gClean,gAnti,gMask;
+function clearSession(){if(!S)return;for(const L of S.les)disposeGroup(L.mesh);if(lesRoot){scene.remove(lesRoot);lesRoot.traverse(o=>{})}if(plugRoot)scene.remove(plugRoot)}
+function setup(i,demo){clearSession();const c=CLIENTS[i];setPal();buildSprites();
+ S={c,les:[],blood:[],P:0,soft:0,maxSoft:0,steamOn:false,steamT:0,over:0,flush:0,redK:1,comfort:100,painAcc:0,elapsed:0,lastAnti:-99,lastTalk:0,maskStart:0,maskDone:false,maskT:0,finTap:-9,left:false,running:!demo,hints:{},spawn:0,
+  st:{vacN:0,vacBr:0,vacT:0,vacFil:0,removed:0,removable:0,fil:0,broken:0,pap:0,extraP:0,petN:0,firstExt:false,antiBefore:false,lastExt:0,steamEarly:false}};
+ useModel(c.fem&&MODELS.f?'f':'m');paintBase(c);compose(true);
+ lesRoot=new T3.Group();plugRoot=new T3.Group();scene.add(lesRoot,plugRoot);
+ S.les=genLesions(c,rngF(demo?c.seed*13:(Math.random()*2147483647)|0));
+ for(const L of S.les)L.dec=decal(L.type,L.p,L.n,2*L.r*SPR[L.type]*MM,L.rot,lesRoot);
+ S.st.removable=S.les.filter(L=>L.type!=='fil'&&L.type!=='pap').length;
+ gClean=new Uint8Array(GN*GN);gAnti=new Float32Array(GN*GN);gMask=new Uint8Array(GN*GN);
+ target=null;pressing=false;down=false;SP.length=0;
+ headMat.color.setRGB(...c.tint);
+ $('#cname').textContent=`${c.name}, ${c.age}`;$('#cnote').textContent=`${c.skin}. ${c.note}`;$('#who').textContent=demo?'Приём не начат':`${c.name}, ${c.age}`;
+ $('#mMax').style.left=(c.pmax/1.05*100)+'%'}
+function preview(i){setup(i,true);const big=S.les.filter(L=>L.type==='open').sort((a,b)=>b.r-a.r);if(big[0]){big[0].ext=.55;buildPlug(big[0],.55)}if(big[1]){done(big[1]);big[1].loose=true;buildPlug(big[1],1)}if(big[2]){big[2].ext=.3;buildPlug(big[2],.3)}$('#amtV').textContent=S.st.removable}
+function snap(){const sp=camera.position.clone(),st=controls.target.clone();home();for(const k in tools)tools[k].visible=false;renderer.render(scene,camera);const url=renderer.domElement.toDataURL('image/jpeg',.86);camera.position.copy(sp);controls.target.copy(st);controls.update();return url}
+function begin(i){setup(i,false);home();S.before=snap();$('#intro').hidden=true;$('#res').hidden=true;setTool('pad');toast('Шаг 1. Ватный диск: снимите себум и макияж со всего лица.')}
+
+/* actions */
+function pick(h){const tol=Math.max(.9*MM,16*wpp(h.d));let best=null,bd=1e9;for(const L of S.les){if(L.done||L.broken)continue;const d=L.p.distanceTo(h.p)-L.r*.5*MM;if(d<tol&&d<bd){bd=d;best=L}}return best}
+const maskOn=()=>!S.maskDone&&cov(gMask)>.15;
+function done(L){L.done=true;L.tDone=S?S.elapsed:0;setDecal(L,'done');if(L.pd){lesRoot.remove(L.pd);L.pd=null}}
+function papule(T){S.st.pap++;T.tr+=1;pain(16);addRed(T,T.r*3.5,.4);talk('pap');toast('Воспалённую папулу не выдавливают: воспаление уходит глубже и остаётся постакне.')}
+function complete(T){T.ext=1;done(T);T.loose=true;buildPlug(T,1);addRed(T,T.r*3,.12);
+ if(T.type==='fil'){S.st.fil++;T.tr+=.3;pop(1.6);if(S.st.fil===1)toast('Это сальная нить, а не комедон. Для носа это норма, через пару недель она заполнится снова.')}
+ else{S.st.removed++;pop(T.r>.45?.8:1.1);if(T.hair&&!S.hints.hair){S.hints.hair=1;toast('С волоском внутри. Такие пробки сидят особенно плотно.')}}}
+function breakPlug(T){T.broken=true;T.loose=true;T.ext=Math.max(T.ext,.35);T.tDone=S.elapsed;setDecal(T,'broken');buildPlug(T,T.ext);S.st.broken++;pain(5);pop(.6);toast('Пробка сломалась: кожа недостаточно распарена или давление слишком резкое.')}
+function press(dt){const c=S.c,P=S.P,T=target;
+ if(!T&&hover){const n=pick(hover);if(n){target=n;return}}
+ if(!T){if(P>.8&&hover){addRed(hover,1.2,dt*.15);pain(dt*3);hintOnce('empty','Здесь нечего выдавливать: петлю ставят точно на комедон.')}return}
+ if(T.type==='pap'){papule(T);lock=true;return}
+ const th=T.hard*(1-.55*S.soft);
+ if(needsNeedle(T)){if(P>.4){T.tr+=dt*.5;pain(dt*5);addRed(T,T.r*3,dt*.12);hintOnce('need','У закрытого комедона нет выхода. Сначала аккуратный прокол иглой Видаля.')}}
+ else if(P>th){
+  extMark();T.ext+=dt*(1.8+7*(P-th))/Math.pow(T.len/1.8,.7);pain(dt*.5);
+  if(T.type==='open'&&th>.66&&P>.92&&T.ext<.6){T.brk=(T.brk||0)+dt;if(T.brk>.35){breakPlug(T);target=null;S.P*=.3;return}}
+  if(T.ext>=1){complete(T);target=null;S.P*=.45;return}
+  if(Math.abs(T.ext-(T.bx||0))>.04){T.bx=T.ext;buildPlug(T,T.ext)}}
+ if(P>c.pmax){const ex=P-c.pmax;T.tr+=dt*ex*6;pain(dt*ex*32);addRed(T,T.r*4,dt*ex*.8);
+  if(T.tr>1&&!T.pet){T.pet=true;decal('pet',T.p,T.n,(T.r*3.6+.4)*MM,0,lesRoot);S.st.petN++;toast('Петехия: сосудик лопнул от слишком сильного давления.');talk('ouch')}}}
+function extMark(){if(!S.st.firstExt){S.st.firstExt=true;S.st.antiBefore=cov(gAnti)>=.5;if(!S.st.antiBefore)toast('Экстракция без антисептика: выше риск воспалений после чистки.')}S.st.lastExt=S.elapsed+.001}
+function vacuum(dt){const h=hover,c=S.c,R=VR*MM,st=S.st;st.vacT+=dt;
+ if(c.coup)hintOnce('vacC','При куперозе вакуум противопоказан: он расширяет сосуды. Для этой кожи только петля.');
+ const sp=S.vacLast?S.vacLast.distanceTo(h.p)/MM/Math.max(dt,1e-3):99;S.vacLast=h.p.clone();
+ S.vacStill=sp<5?S.vacStill+dt:Math.max(0,S.vacStill-dt*3);
+ pain(dt*(c.coup?2.2:.5));if(c.coup)addRed(h,VR*1.3,dt*.1);
+ if(S.vacStill>.9){addRed(h,VR*1.1,dt*.3);pain(dt*3);hintOnce('vacS','Вакуум держат в движении. На одном месте он оставляет синяки.')}
+ if(S.vacStill>2){S.vacStill=0;st.vacBr++;st.petN++;decal('pet',h.p,h.n,VR*1.3*MM,Math.random()*TAU,lesRoot);toast('Синяк от вакуума: насадка слишком долго стояла на месте.');talk('ouch')}
+ const pw=.3+.7*S.soft;
+ for(const L of S.les){if(L.done||L.broken||L.p.distanceTo(h.p)>R)continue;
+  if(L.type==='pap'){if(!L.vt){L.vt=1;papule(L)}continue}
+  if(L.type==='mil'||needsNeedle(L)){hintOnce('vacN','Закрытые комедоны и милиумы вакуум не вытянет: сначала прокол иглой Видаля.');continue}
+  extMark();const th=L.hard*(1-.55*S.soft),cap=th<.5?1:th<.62?.55:.28;
+  L.ext=Math.min(Math.max(L.ext,cap),L.ext+dt*pw*3.4/Math.pow(L.len/1.8,.7));
+  if(L.ext>=1){L.ext=1;done(L);disposeGroup(L.mesh);L.mesh=null;L.vac=true;addRed(L,L.r*2.4,.05);if(L.type==='fil')st.vacFil++;else{st.removed++;st.vacN++}pop(2.2);continue}
+  if(L.ext>=cap)hintOnce('vacH','Плотная пробка застряла. Распарьте кожу сильнее или доберите петлёй Уно.');
+  if(Math.abs(L.ext-(L.bx||0))>.05){L.bx=L.ext;buildPlug(L,L.ext)}}}
+function needleTap(h){const T=pick(h);
+ if(!T){S.st.extraP++;S.blood.push(Object.assign(h,{m:decal('blood',h.p,h.n,.35*MM,0,lesRoot)}));pain(2.5);tick();hintOnce('xp','Лишний прокол здоровой кожи. Игла нужна только белым бугоркам.');return}
+ if(T.type==='pap'){papule(T);return}
+ if(T.punct)return;T.punct=true;T.pd=decal('punct',T.p,T.n,.3*MM,0,lesRoot);tick();
+ if(T.type==='open'||T.type==='fil'){S.st.extraP++;pain(2);hintOnce('xo','Открытым комедонам прокол не нужен: устье и так открыто.')}
+ else{pain(1.2);hintOnce('np','Прокол сделан. Теперь петля Уно.')}}
+function wipeLoose(h,rmm){const R=rmm*MM;for(const L of S.les)if(L.loose&&L.p.distanceTo(h.p)<R+L.len*.7*MM){L.loose=false;disposeGroup(L.mesh);L.mesh=null}
+ S.blood=S.blood.filter(b=>{if(b.p.distanceTo(h.p)<R){lesRoot.remove(b.m);return false}return true})}
+function stamp(h){const rmm=BRMM[tool],r=rmm*h.tpm/2,x=h.ux,y=h.uy;
+ const x0=Math.max(0,Math.floor((x-r)/GS)),x1=Math.min(GN-1,Math.floor((x+r)/GS)),y0=Math.max(0,Math.floor((y-r)/GS)),y1=Math.min(GN-1,Math.floor((y+r)/GS));
+ for(let gy=y0;gy<=y1;gy++)for(let gx=x0;gx<=x1;gx++)if(hyp((gx+.5)*GS-x,(gy+.5)*GS-y)<r){const i=gy*GN+gx;if(tool==='pad')gClean[i]=1;else if(tool==='anti')gAnti[i]=S.elapsed+.001;else if(tool==='mask')gMask[i]=1}
+ if(tool==='pad'){oilX.globalCompositeOperation='destination-out';dot(oilX,x,y,r,[[0,'rgba(0,0,0,.5)'],[1,'rgba(0,0,0,0)']]);oilX.globalCompositeOperation='source-over';specDirty=true;wipeLoose(h,rmm)}
+ else if(tool==='tissue')wipeLoose(h,rmm);
+ else if(tool==='mask'){dot(maskX,x*2,y*2,r*2,[[0,'rgba(228,231,224,.75)'],[.7,'rgba(222,226,218,.6)'],[1,'rgba(222,226,218,0)']]);maskX.fillStyle='rgba(185,192,184,.5)';for(let k=0;k<6;k++){const a=Math.random()*TAU,d=Math.random()*r*1.6;maskX.fillRect(x*2+Math.cos(a)*d,y*2+Math.sin(a)*d,2,2)}
+  maskX.globalCompositeOperation='destination-out';for(const e of eyesM()){maskX.beginPath();maskX.arc(e[0]*2,e[1]*2,70,0,TAU);maskX.fill()}maskX.globalCompositeOperation='source-over';compDirty=true}}
+function brush(h){if(!BRMM[tool])return;if(tool==='mask'&&S.maskDone){hintOnce('m2','Маска уже нанесена и смыта.');return}
+ if(tool==='anti')S.lastAnti=S.elapsed;
+ const a=lastHit;if(a&&hyp(a.ux-h.ux,a.uy-h.uy)<40){const n=Math.max(1,Math.ceil(hyp(a.ux-h.ux,a.uy-h.uy)/(BRMM[tool]*h.tpm/2*.35)));for(let i=1;i<=n;i++){const t=i/n;stamp({p:a.p.clone().lerp(h.p,t),n:h.n,ux:a.ux+(h.ux-a.ux)*t,uy:a.uy+(h.uy-a.uy)*t,tpm:h.tpm})}}else stamp(h);lastHit=h}
+function tDown(h){hover=h;lastHit=null;down=true;if(!S||!S.running||!h)return;
+ if((tool==='loop'||tool==='needle'||tool==='vac')&&maskOn()){toast('Под маской не работают. Сначала смойте её.');return}
+ if(tool==='needle'){needleTap(h);return}
+ if(tool==='loop'){pressing=true;lock=false;target=pick(h);return}
+ if(tool==='vac'){S.vacLast=null;S.vacStill=0;vhum(true);return}
+ brush(h)}
+function tMove(h){hover=h;if(!down||!S||!S.running||!h)return;
+ if(tool==='loop'&&pressing){if(!target||target.p.distanceTo(h.p)>Math.max(.9*MM,16*wpp(h.d))*1.6){const n=pick(h);if(n!==target){target=n;S.P*=.75;lock=false}}}
+ else if(BRMM[tool])brush(h)}
+function tUp(){down=false;pressing=false;lock=false;lastHit=null;vhum(false)}
+function toggleSteam(){if(!S||!S.running)return;ensureAudio();S.steamOn=!S.steamOn;
+ if(S.steamOn&&cov(gClean)<.6&&!S.st.steamEarly){S.st.steamEarly=true;toast('Распаривают уже очищенную кожу, иначе себум и косметика уходят глубже в поры.')}hiss(S.steamOn)}
+function washMask(){if(!S||S.maskDone||!S.maskStart||S.elapsed-S.maskStart<10)return;maskX.clearRect(0,0,2048,2048);gMask.fill(0);S.maskDone=true;S.maskT=S.elapsed;S.redK=Math.max(.3,S.redK*.45);S.flush=0;compDirty=true;S.comfort=Math.min(100,S.comfort+10);say('Ммм, прохладно и приятно');toast('Маска смыта. Покраснения заметно меньше.')}
+
+/* loop */
+const SP=[];let sprite=null;
+function makeSprite(){const c=cnv(128);dot(c.getContext('2d'),64,64,64,[[0,'rgba(255,255,255,.9)'],[.5,'rgba(255,255,255,.35)'],[1,'rgba(255,255,255,0)']]);return c}
+function update(dt){const c=S.c;S.elapsed+=dt;
+ if(S.steamOn){S.soft=Math.min(1,S.soft+dt/6.5);S.steamT+=dt;S.flush=Math.min(1,S.flush+dt*.015);if(S.steamT>c.steam){S.over+=dt;S.flush=Math.min(1,S.flush+dt*.06*c.pain);pain(dt*1.6);talk('hot')}}
+ else{S.soft=Math.max(0,S.soft-dt/40);S.flush=Math.max(0,S.flush-dt*.008)}
+ S.maxSoft=Math.max(S.maxSoft,S.soft);
+ if(pressing&&!lock)S.P=Math.min(easy?c.pmax-.015:1.1,S.P+dt*1.9*(1.12-S.P));else S.P=Math.max(0,S.P-dt*4);
+ if(pressing&&!lock&&tool==='loop')press(dt);
+ if(down&&tool==='vac'&&hover)vacuum(dt);
+ if(!pressing&&!(down&&tool==='vac'))S.comfort=Math.min(100,S.comfort+dt*(easy?1.5:.4));
+ if(S.elapsed>300)S.comfort-=dt*.04;
+ if(!S.maskDone&&!S.maskStart&&cov(gMask)>=.55)S.maskStart=S.elapsed;
+ if(S.elapsed-S.lastTalk>28)talk('idle');
+ if(S.comfort<=0&&!S.left){S.comfort=0;S.left=true;finish()}}
+function updTools(){const show=S&&S.running&&hover&&tool!=='hand';for(const k in tools)tools[k].visible=false;if(!show)return;const h=hover;
+ if(tool==='loop'){const T0=pressing?target:pick(h),T=T0&&!T0.done&&!T0.broken?T0:null,p=T?T.p:h.p,n=T?T.n:h.n,rr=Math.max(T?T.r*1.9:0,.9),P=S.P;
+  const L=tools.loop;orient(L,p,n,(1-Math.min(1,P))*.5*MM+.1*MM);L.userData.ring.scale.setScalar(rr*MM);L.userData.neck.position.set((rr-1)*MM,0,0);L.visible=true;
+  if(P>.02){orient(tools.blanch,p,n,.004);tools.blanch.scale.setScalar(rr*2.7*MM);tools.blanch.material.opacity=Math.min(1,P*.9);tools.blanch.visible=true}}
+ else if(tool==='needle'){orient(tools.needle,h.p,h.n,.05*MM);tools.needle.visible=true}
+ else if(tool==='vac'){orient(tools.vac,h.p,h.n,down?.05*MM:.8*MM);tools.vac.visible=true;if(down){orient(tools.blanch,h.p,h.n,.004);tools.blanch.scale.setScalar(VR*1.05*MM);tools.blanch.material.opacity=.55+.25*Math.min(1,S.vacStill||0);tools.blanch.visible=true}}
+ else{const b=tools.brush;orient(b,h.p,h.n,.004);b.scale.setScalar(BRMM[tool]*MM);const col=tool==='anti'?0xd7e8ff:tool==='mask'?0xe4e6de:0xffffff;b.userData.discM.color.setHex(col);b.userData.discM.opacity=tool==='tissue'?.45:.28;b.visible=true}}
+function steamParts(dt){const W=stage.clientWidth,H=stage.clientHeight;if(S&&S.steamOn&&S.running){S.spawn+=dt*14;while(S.spawn>1){S.spawn--;SP.push({x:W*(.15+Math.random()*.7),y:H+40,r:50+Math.random()*90,vx:(Math.random()-.5)*24,vy:-(40+Math.random()*50),l:0,m:3+Math.random()*2.5})}}
+ for(const p of SP){p.l+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.r+=dt*14}for(let i=SP.length-1;i>=0;i--)if(SP[i].l>SP[i].m)SP.splice(i,1);
+ const d=fx.width/Math.max(1,W);fxx.setTransform(1,0,0,1,0,0);fxx.clearRect(0,0,fx.width,fx.height);fxx.setTransform(d,0,0,d,0,0);for(const p of SP){fxx.globalAlpha=Math.sin(Math.PI*p.l/p.m)*.2;fxx.drawImage(sprite,p.x-p.r,p.y-p.r,p.r*2,p.r*2)}fxx.globalAlpha=1}
+const pct=v=>Math.round(clamp(v,0,1)*100)+'%';
+function meters(){const c=S.c,st=S.st,T=pressing?target:null;
+ $('#bCom').style.width=pct(S.comfort/100);$('#bCom').classList.toggle('hot',S.comfort<35);$('#vCom').textContent=pct(S.comfort/100);
+ $('#bSoft').style.width=pct(S.soft);$('#vSoft').textContent=pct(S.soft);
+ $('#bP').style.width=pct(S.P/1.05);$('#bP').classList.toggle('hot',S.P>c.pmax);$('#vP').textContent=pct(S.P/1.05);
+ const m=$('#mTh');if(T&&!needsNeedle(T)&&T.type!=='pap'){m.hidden=false;m.style.left=pct(T.hard*(1-.55*S.soft)/1.05)}else m.hidden=true;
+ $('#vRem').textContent=`${st.removed} из ${st.removable}`;$('#bRem').style.width=pct(st.removable?st.removed/st.removable:0)}
+let last=performance.now();
+function frame(t){const dt=Math.min(.05,(t-last)/1000);last=t;
+ if(pendMove&&renderer){const m=pendMove;pendMove=null;tMove(hitAt(m.x,m.y))}
+ if(S){if(S.running)update(dt);
+  if(focusTo){const d=focusTo.clone().sub(controls.target).multiplyScalar(.15);controls.target.add(d);camera.position.add(d);if(d.length()<1e-4)focusTo=null}
+  controls.update();
+  const f=S.flush,w=clamp(1-(S.elapsed-S.lastAnti)/6,0,1),tn=S.c.tint;headMat.color.setRGB(tn[0],tn[1]*(1-.07*f),tn[2]*(1-.09*f));headMat.specular.setScalar(.09+.18*w+.06*S.soft);
+  compose();updTools();renderer.render(scene,camera);steamParts(dt);meters()}
+ requestAnimationFrame(frame)}
+
+/* protocol, hints, ui tick */
+function proto(fin){const st=S.st,r=[];
+ r.push(cov(gClean)>=.6?'ok':fin?'no':'');
+ r.push(S.over>4?'no':S.maxSoft>=.7?'ok':fin?'no':'');
+ r.push(st.firstExt?(st.antiBefore?'ok':'no'):cov(gAnti)>=.5?'ok':fin?'no':'');
+ r.push(!st.removable||st.removed/st.removable>=.7?'ok':fin?'no':'');
+ r.push(st.lastExt>0&&cov(gAnti,st.lastExt)>=.5?'ok':fin?'no':'');
+ r.push(S.maskDone&&S.maskT>st.lastExt?'ok':fin?'no':'');return r}
+function hintText(p){if(!S.running)return'Выберите клиента и пригласите на кушетку.';
+ if(p[0]==='')return'Шаг 1. Ватный диск: проведите по всему лицу, чтобы снять жирный блеск. Поверните голову, чтобы пройти и щёки.'+` Пройдено ${Math.min(99,Math.round(cov(gClean)/.6*100))}%.`;
+ if(S.steamOn&&S.steamT>S.c.steam*.8)return'Пара достаточно. Выключите вапоризатор, иначе кожа покраснеет.';
+ if(p[1]==='')return S.steamOn?'Пар идёт. Дождитесь, пока распаренность дойдёт до светлой зоны шкалы, и выключите вапоризатор.':'Шаг 2. Включите вапоризатор: пробки размягчатся и выйдут без травм.';
+ if(p[2]==='')return'Шаг 3. Антисептик: протрите всё лицо перед экстракцией.'+` Пройдено ${Math.min(99,Math.round(cov(gAnti)/.5*100))}%.`;
+ if(p[3]!=='ok')return S.soft<.3?'Кожа остыла, пробки снова плотные. Можно включить пар ещё ненадолго.':'Шаг 4. Пройдитесь вакуумом по распаренному носу, щекам и подбородку, остатки доберите петлёй Уно: зажмите и ведите от точки к точке. Белые бугорки сначала проколите иглой. Красные воспаления не трогайте.';
+ if(S.les.some(L=>L.loose))return'Соберите салфеткой всё, что лежит на коже.';
+ if(p[4]!=='ok')return'Шаг 5. Снова антисептик по всей зоне работы.'+` Пройдено ${Math.min(99,Math.round(cov(gAnti,S.st.lastExt)/.5*100))}%.`;
+ if(p[5]!=='ok')return S.maskStart?(S.elapsed-S.maskStart>=10?'Маска подействовала. Нажмите «Смыть маску».':'Маска действует, подождите несколько секунд.'):`Шаг 6. Нанесите успокаивающую маску на всё лицо. Нанесено ${Math.min(99,Math.round(cov(gMask)/.55*100))}%.`;
+ return'Протокол выполнен. Можно завершать приём.'}
+const fmt=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
+setInterval(()=>{if(!S)return;const p=proto(false),cur=S.running?p.findIndex(x=>x!=='ok'):-1;
+ $('#proto').innerHTML=STEPS.map((n,i)=>`<li class="${p[i]==='ok'&&S.running?'ok':p[i]==='no'?'no':i===cur?'cur':''}">${p[i]==='ok'&&S.running?'✓ ':''}${n}</li>`).join('');
+ const h=hintText(p);if($('#hint').textContent!==h)$('#hint').textContent=h;
+ $('#clock').textContent=fmt(S.elapsed);
+ const sb=$('#steam');sb.textContent=S.steamOn?`Выключить пар (${Math.round(S.steamT)} с)`:'Вапоризатор';sb.classList.toggle('on',S.steamOn);sb.disabled=!S.running;
+ const wb=$('#wash'),mr=S.maskStart?Math.max(0,10-(S.elapsed-S.maskStart)):0;wb.disabled=!S.running||S.maskDone||!S.maskStart||mr>0;wb.textContent=S.maskDone?'Маска смыта':S.maskStart&&mr>0?`Маска: ${Math.ceil(mr)} с`:!S.maskStart&&cov(gMask)>.02?`Маска: ${Math.round(cov(gMask)/.55*100)}%`:'Смыть маску';
+ const fb=$('#fin');fb.disabled=!S.running;fb.textContent=performance.now()-finAt<5000?'Нажмите ещё раз':'Завершить приём'},250);
+
+/* results */
+function finish(){if(!S.running)return;S.running=false;S.steamOn=false;hiss(false);pressing=false;compose(true);
+ const after=snap(),st=S.st,c=S.c,lo=S.les.filter(L=>L.loose).length,frac=st.removable?st.removed/st.removable:1,pr=proto(true),nOk=pr.filter(x=>x==='ok').length;
+ const trauma=(c.coup?Math.min(3,st.vacT*.4):0)+st.petN+st.broken*.5+st.extraP*.4+st.pap*2+S.over*.15;
+ let sc=45*frac+3*nOk+15*Math.max(0,S.comfort)/100+12*(1-Math.min(1,trauma/6))+(st.removed?10*(1-Math.min(1,lo/Math.max(4,st.removed*.3))):0)-Math.min(6,st.fil*.3);
+ sc-=st.pap*5;if(S.left)sc=Math.min(sc,30);sc=Math.round(clamp(sc,0,100));
+ const grade=S.left?gx('Клиент ушёл с процедуры','Клиентка ушла с процедуры'):sc>=85?'Безупречная чистка':sc>=70?'Хорошая работа':sc>=50?gx('Клиент сомневается','Клиентка сомневается'):'Жалоба администратору';
+ const parts=[];if(S.left)parts.push(gx('Встал и ушёл','Встала и ушла')+' посреди процедуры. Больно и долго, больше не приду.');
+ else{if(st.pap)parts.push('Зачем трогали воспаления? Теперь всё красное.');if(S.comfort<40)parts.push(gx('Было больно, еле дотерпел.','Было больно, еле дотерпела.'));if(lo)parts.push('Дома в зеркале '+gx('увидел','увидела')+' кусочки на лице, их не убрали.');if(st.petN)parts.push('Остались красные точки от давления.');if(frac<.5)parts.push('Чёрные точки почти все на месте.');
+  if(!parts.length)parts.push(sc>=85?'Кожа ровная и чистая, запишусь снова через месяц.':'В целом хорошо, кожа стала чище.')}
+ const q=$('#rQ'),qb=document.createElement('b');qb.textContent=`${c.name} о процедуре`;q.replaceChildren(qb,parts.slice(0,2).join(' '));
+ $('#rT').textContent=`${c.name}: приём окончен`;$('#rS').textContent=sc;$('#rG').textContent=grade;$('#iB').src=S.before;$('#iA').src=after;
+ const rows=[['Извлечено',`${st.removed} из ${st.removable}`],['Протокол',`${nOk} из 6`],['Комфорт клиента',pct(S.comfort/100)],['Время',fmt(S.elapsed)],['Вакуумом извлечено',st.vacN],['Сломано пробок',st.broken],['Петехии от давления',st.petN],['Лишние проколы',st.extraP],['Сальных нитей выдавлено',st.fil],['Осталось на коже',lo],['Перегрев паром',`${Math.round(S.over)} с`]];
+ if(c.cnt.pap)rows.push(['Тронуто воспалений',st.pap]);
+ $('#rStats').innerHTML=rows.map(r=>`<li><span>${r[0]}</span><b>${r[1]}</b></li>`).join('');
+ const tips=[];
+ if(pr[0]!=='ok')tips.push('Начинайте с очищения: распаривать и чистить кожу с себумом и косметикой нельзя.');
+ if(pr[1]!=='ok'||st.broken)tips.push('Плотные пробки ломаются, если кожа не распарена. Держите распаренность в светлой зоне и подогревайте заново, когда она падает.');
+ if(S.over>0)tips.push(c.coup?'При куперозе пар дают совсем недолго или заменяют тёплым компрессом: перегрев расширяет капилляры.':'Долгий пар сушит кожу и усиливает покраснение. Хватает нескольких минут.');
+ if(pr[2]!=='ok')tips.push('Антисептик перед экстракцией снижает риск воспалений после чистки.');
+ if(pr[4]!=='ok')tips.push('После экстракции зону снова обрабатывают антисептиком.');
+ if(st.petN)tips.push('Петехии появляются от чрезмерного давления. Давите до порога на шкале, а не до упора.');
+ if(st.fil>3)tips.push('Сальные нити на носу — норма. Они заполняются снова за 2–4 недели, выдавливать их бессмысленно.');
+ if(st.pap)tips.push('Воспалённые папулы без головки не выдавливают: это задача для дерматолога и противовоспалительного ухода.');
+ if(st.vacBr)tips.push('Насадку вакуума держат в движении: если задержаться на одном месте, остаются синяки.');
+ if(c.coup&&st.vacT>1)tips.push('При куперозе вакуумную чистку не делают: разрежение расширяет и травмирует сосуды.');
+ if(st.extraP)tips.push('Игла Видаля нужна только закрытым комедонам, милиумам и пустулам с головкой.');
+ if(lo)tips.push('Всё выдавленное сразу убирают салфеткой, чтобы не занести бактерии в открытые поры.');
+ if(pr[5]!=='ok')tips.push('Успокаивающая маска в конце снимает покраснение и отёк после чистки.');
+ if(!tips.length)tips.push('Протокол соблюдён полностью. Следующая чистка через 4–6 недель.');
+ $('#rTips').innerHTML=tips.map(t=>`<li>${t}</li>`).join('');
+ $('#copy').textContent='Скопировать отчёт';
+ S.report=`Кабинет косметолога. ${c.name}, ${c.age}: ${sc}/100, ${grade.toLowerCase()}. Извлечено ${st.removed} из ${st.removable}, протокол ${nOk} из 6, комфорт ${pct(S.comfort/100)}, время ${fmt(S.elapsed)}.`;
+ $('#res').hidden=false}
+
+/* ui wiring */
+function setTool(t){tool=t;for(const b of document.querySelectorAll('.tool'))b.setAttribute('aria-pressed',b.dataset.t===t);
+ if(t!=='hand')prevTool=t;$('#rot').setAttribute('aria-pressed',t==='hand');
+ if(renderer)renderer.domElement.classList.toggle('pan',t==='hand');
+ if(S&&S.running&&!S.hints['t'+t]){S.hints['t'+t]=1;const d=TOOLS.find(x=>x[0]===t);if(d&&t!=='pad')toast(d[2]);if(t==='hand')toast('Тяните, чтобы повернуть голову. Тап по лицу наводит лупу. Нажмите «Повернуть» ещё раз, чтобы вернуть инструмент.')}}
+function buildUI(){
+ $('#tray').innerHTML=TOOLS.map((t,i)=>`<button class="tool" data-t="${t[0]}" aria-pressed="false" title="${t[2]}"><svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${IC[t[0]]}</svg><span>${t[1]}</span><kbd>${i+1}</kbd></button>`).join('');
+ $('#tray').addEventListener('click',e=>{const b=e.target.closest('.tool');if(b)setTool(b.dataset.t)});
+ $('#cls').innerHTML=CLIENTS.map((c,i)=>`<button class="cl" data-i="${i}" aria-pressed="${i===ci}"><i style="background:${c.sw}"></i><b>${c.name}, ${c.age}</b><span>${c.skin}. ${c.note}</span><em>${c.lvl}</em></button>`).join('');
+ $('#cls').addEventListener('click',e=>{const b=e.target.closest('.cl');if(!b)return;ci=+b.dataset.i;for(const x of document.querySelectorAll('.cl'))x.setAttribute('aria-pressed',x===b);if(ready)preview(ci)});
+ const seg=(id,get,set)=>{const el=$(id),sync=()=>{for(const b of el.children)b.setAttribute('aria-pressed',+b.dataset.v===get())};sync();el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;set(+b.dataset.v);sync()})};
+ seg('#segDiff',()=>easy,v=>{easy=v});
+ seg('#segReal',()=>real,v=>{real=v;if(!ready)return;setPal();buildSprites();if(S)for(const L of S.les)if(L.mesh)buildPlug(L,L.loose&&!L.broken?1:L.ext)});
+ const ai=$('#amt');ai.value=amt;let at=0;ai.oninput=()=>{amt=+ai.value;clearTimeout(at);at=setTimeout(()=>{if(ready)preview(ci)},120)};
+ $('#go').onclick=()=>{if(!ready)return;ensureAudio();begin(ci)};
+ $('#again').onclick=()=>{$('#res').hidden=true;$('#intro').hidden=false;preview(ci)};
+ $('#retry').onclick=()=>begin(ci);
+ $('#copy').onclick=()=>{const b=$('#copy');try{navigator.clipboard.writeText(S.report).then(()=>b.textContent='Скопировано',()=>b.textContent='Не удалось скопировать')}catch(e){b.textContent='Не удалось скопировать'}};
+ $('#steam').onclick=toggleSteam;$('#wash').onclick=washMask;
+ $('#fin').onclick=()=>{if(!S||!S.running)return;const n=performance.now();if(n-finAt<5000){finAt=0;finish()}else{finAt=n;$('#fin').textContent='Нажмите ещё раз'}};
+ $('#snd').onclick=()=>{muted=!muted;ensureAudio();$('#snd').setAttribute('aria-pressed',!muted);$('#snd').textContent=muted?'Звук выкл.':'Звук вкл.';hiss(S&&S.steamOn)};
+ $('#rot').onclick=()=>setTool(tool==='hand'?prevTool:'hand');
+ $('#zin').onclick=()=>zoomAt(...ctr(),.7);$('#zout').onclick=()=>zoomAt(...ctr(),1/.7);$('#zfit').onclick=()=>home();
+ addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input'))return;if('rRкК'.includes(e.key)&&e.key){$('#rot').click();return}const n=+e.key;if(n>=1&&n<=TOOLS.length)setTool(TOOLS[n-1][0]);else if('sSыЫ'.includes(e.key)&&e.key)toggleSteam()})}
+function bindPointer(){const el=renderer.domElement,ptrs=new Map();let multi=false,tapStart=null,g2=null;
+ const two=()=>{const[a,b]=[...ptrs.values()];return{mx:(a.x+b.x)/2,my:(a.y+b.y)/2,d:hyp(a.x-b.x,a.y-b.y)||1}};
+ el.addEventListener('pointerdown',e=>{ensureAudio();ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});if(ptrs.size>1){multi=true;orb=null;tUp();hover=null;if(ptrs.size===2)g2=two();return}
+  if(e.button!==0)return;try{el.setPointerCapture(e.pointerId)}catch(_){}
+  if(tool==='hand'){tapStart={x:e.clientX,y:e.clientY,t:performance.now()};orb={x:e.clientX,y:e.clientY};return}
+  const h=hitAt(e.clientX,e.clientY);if(!h){orb={x:e.clientX,y:e.clientY};return}
+  pendMove=null;tDown(h)});
+ el.addEventListener('pointermove',e=>{if(ptrs.has(e.pointerId))ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});if(multi){if(g2&&ptrs.size===2){const n=two();orbitBy(n.mx-g2.mx,n.my-g2.my);zoomAt(n.mx,n.my,g2.d/n.d);g2=n}return}if(orb&&ptrs.has(e.pointerId)){orbitBy(e.clientX-orb.x,e.clientY-orb.y);orb={x:e.clientX,y:e.clientY};return}if(e.pointerType!=='mouse'&&!ptrs.has(e.pointerId))return;if(tool==='hand')return;pendMove={x:e.clientX,y:e.clientY}});
+ const up=e=>{ptrs.delete(e.pointerId);g2=null;orb=null;if(!ptrs.size){if(tool==='hand'&&tapStart&&!multi&&performance.now()-tapStart.t<300&&hyp(e.clientX-tapStart.x,e.clientY-tapStart.y)<8){const h=hitAt(e.clientX,e.clientY);if(h)focusTo=h.p}tapStart=null;multi=false}tUp();if(e.pointerType!=='mouse')hover=null};
+ el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
+ el.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&!down)hover=null});
+ el.addEventListener('dblclick',e=>{const h=hitAt(e.clientX,e.clientY);if(h)focusTo=h.p});
+ el.addEventListener('contextmenu',e=>e.preventDefault());
+ el.addEventListener('wheel',e=>{e.preventDefault();zoomAt(e.clientX,e.clientY,Math.exp(e.deltaY*(e.ctrlKey?.01:.0015)))},{passive:false})}
+
+async function init(){
+ if(!window.THREE||!THREE.GLTFLoader||!THREE.OrbitControls){$('#load').textContent='Не удалось загрузить 3D-движок. Проверьте интернет и обновите страницу.';return}
+ T3=THREE;sprite=makeSprite();
+ try{renderer=new T3.WebGLRenderer({antialias:true})}catch(e){$('#load').textContent='Браузер не поддерживает WebGL, 3D-сцену показать не получится.';return}
+ renderer.setPixelRatio(Math.min(1.5,devicePixelRatio||1));renderer.outputEncoding=T3.sRGBEncoding;renderer.toneMapping=T3.ACESFilmicToneMapping;renderer.toneMappingExposure=.95;renderer.domElement.id='gl';stage.prepend(renderer.domElement);
+ scene=new T3.Scene();camera=new T3.PerspectiveCamera(30,1,.05,300);scene.add(camera);
+ scene.add(new T3.HemisphereLight(0xfff1e8,0x3a2520,.5));
+ const key=new T3.DirectionalLight(0xfff3e8,1.05);key.position.set(-2.5,3.5,4);camera.add(key);key.target.position.set(0,0,-10);camera.add(key.target);
+ const fill=new T3.DirectionalLight(0xffd9cc,.35);fill.position.set(4,-1,3);camera.add(fill);fill.target.position.set(0,0,-10);camera.add(fill.target);
+ const rim=new T3.DirectionalLight(0xffe2d2,.45);rim.position.set(0,4,-8);scene.add(rim);
+ const tl=new T3.TextureLoader(),gl=new T3.GLTFLoader(),pr=new Map(),prog=()=>{let a=0,b=0;for(const v of pr.values()){a+=v[0];b+=v[1]}$('#load').textContent=`Загружаем 3D-модель… ${b?Math.round(a/b*100):0}%`};
+ const ld=(url,loader)=>new Promise((res,rej)=>loader.load(url,res,e=>{pr.set(url,[e.loaded,e.total||1.4e6]);prog()},rej));
+ let gltf,WCOL;try{[gltf,COL,SPEC,NRM,WCOL]=await Promise.all([new Promise((res,rej)=>{try{const s=atob(window.HEAD_GLB_B64),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);gl.parse(u.buffer,'',res,rej)}catch(e){rej(e)}}),ld('assets/Map-COL.jpg',tl),ld('assets/Map-SPEC.jpg',tl),ld('assets/Infinite-Level_02_Tangent_SmoothUV.jpg',tl),window.WOMAN_MODEL?ld('assets/woman-col.jpg',tl).catch(()=>null):null])}catch(e){$('#load').textContent='Не удалось загрузить модель головы. Обновите страницу.';return}
+ gltf.scene.traverse(o=>{if(o.isMesh&&!head)head=o});scene.add(head);head.updateMatrixWorld(true);
+ geoA=geoOf(head);
+ const e1=uvTo3D(EYES[0][0],EYES[0][1]),e2=uvTo3D(EYES[1][0],EYES[1][1]);MMR=e1&&e2?e1.p.distanceTo(e2.p)/63:.02;MM=MMR*1.5;
+ baseTex=new T3.CanvasTexture(baseC);baseTex.encoding=T3.sRGBEncoding;baseTex.flipY=true;baseTex.anisotropy=8;
+ ovTex=new T3.CanvasTexture(ovC);ovTex.encoding=T3.sRGBEncoding;ovTex.flipY=true;
+ specTex=new T3.CanvasTexture(specC);specTex.flipY=true;
+ detailTex=makeDetail();
+ headMat=new T3.MeshPhongMaterial({map:baseTex,specularMap:specTex,normalMap:NRM,normalScale:new T3.Vector2(.9,.9),shininess:26,specular:0x181818});
+ headMat.onBeforeCompile=sh=>{sh.uniforms.detailMap={value:detailTex};sh.uniforms.ovMap={value:ovTex};sh.uniforms.detailRepeat={value:24};sh.uniforms.detailStrength={value:.38};
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D detailMap;uniform sampler2D ovMap;uniform float detailRepeat;uniform float detailStrength;').replace('#include <map_fragment>','#include <map_fragment>\n vec4 ovC = texture2D( ovMap, vUv ); diffuseColor.rgb = mix( diffuseColor.rgb, ovC.rgb, ovC.a );').replace('#include <normal_fragment_maps>',T3.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;','mapN.xy *= normalScale;\n vec3 dN = texture2D( detailMap, vUv * detailRepeat ).xyz * 2.0 - 1.0;\n mapN = normalize( vec3( mapN.xy + dN.xy * detailStrength, mapN.z ) );'))};
+ head.material=headMat;
+ const tip=uvTo3D(512,392),cen=tip?tip.p.clone().add(new T3.Vector3(0,.35,-1.6)):new T3.Vector3();
+ HOME={tgt:cen,pos:cen.clone().add(new T3.Vector3(0,.3,11.5))};
+ controls=new T3.OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.dampingFactor=.12;controls.enablePan=false;
+ controls.minDistance=.1;controls.maxDistance=26;controls.minAzimuthAngle=-1.25;controls.maxAzimuthAngle=1.25;controls.minPolarAngle=.75;controls.maxPolarAngle=2.25;
+ controls.enableZoom=false;controls.mouseButtons={LEFT:-1,MIDDLE:-1,RIGHT:T3.MOUSE.ROTATE};controls.touches={ONE:-1,TWO:-1};controls.rotateSpeed=.7;
+ const flat=new T3.DataTexture(new Uint8Array([128,128,255,255]),1,1);flat.needsUpdate=true;
+ MODELS.m={mesh:head,G:geoA,map:null,col:COL.image,spec:SPEC.image,nrm:NRM};MD=MODELS.m;buildValid();MODELS.m.pads=makePads();
+ const wm=WCOL&&womanMesh();if(wm){MODELS.f=Object.assign(wm,{col:WCOL.image,spec:null,nrm:flat});MD=MODELS.f;geoA=MODELS.f.G=geoOf(wm.mesh);MODELS.f.pads=makePads();MODELS.f.pads.visible=false;MD=MODELS.m;geoA=MODELS.m.G}
+ pads=MODELS.m.pads;tools=makeTools();bindPointer();resize();home();
+ ready=true;$('#go').disabled=false;preview(ci);$('#load').hidden=true;requestAnimationFrame(frame)}
+function start(data){data=data||{};if(CLIENTS[data.ci])ci=data.ci;if(data.real===0||data.real===1)real=data.real;if(data.easy===0||data.easy===1)easy=data.easy;if(typeof data.amt==='number'&&data.amt>=.2&&data.amt<=2.5)amt=data.amt;
+ buildUI();const ro=new ResizeObserver(resize);ro.observe(stage);init()}
+try{window.claude?.hot?.snapshot?.(()=>({ci,real,amt,easy}))}catch(e){}
+if(window.claude?.hot?.ready)window.claude.hot.ready(start);else start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
