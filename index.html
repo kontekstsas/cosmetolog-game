@@ -136,7 +136,8 @@ button{font:inherit;color:inherit}
 .top h1{font-size:17px}
 .proto{order:5;flex-basis:100%}
 }
-@media(max-width:480px){.tray{gap:4px}.tool{flex:1 1 0;min-width:0;padding:5px 1px;font-size:10px;letter-spacing:-.2px}.tool svg{width:22px;height:22px}.tool{min-height:46px}.tool span{display:none}.tool[aria-pressed=true] span{display:block}}
+@media(max-width:480px){.tray{gap:4px}.tool{flex:1 1 0;min-width:0;padding:5px 1px;font-size:10px;letter-spacing:-.2px}.tool svg{width:22px;height:22px}.tool{min-height:46px}.tool span{display:none}.tool[aria-pressed=true]{flex:1.9 1 0}.tool[aria-pressed=true] span{display:block;white-space:nowrap}
+.acts{grid-template-columns:1fr 1fr;gap:6px}.acts .btn{min-height:40px;padding:6px 8px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.acts #fin{grid-column:1/-1}}
 button{touch-action:manipulation}
 .pan{display:none}
 .cnt{display:none}
